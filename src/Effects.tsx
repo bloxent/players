@@ -2,6 +2,7 @@ import { Button, Card, Dialog, Input, NumberInput, Select } from '@pterodactyl/s
 import { useId, useState } from 'react';
 import type { Action, Body, Card as About } from './api';
 import { Field, useDo } from './Ask';
+import { EffectSign } from './game/Signs';
 import { mark } from './mark';
 import { useWords } from './words';
 
@@ -40,6 +41,7 @@ export default function Effects({ about, body, why }: { about: About; body: Body
                 <ul className='plrs-effects'>
                     {on.map((one) => (
                         <li key={one.id} className='plrs-line-of'>
+                            <EffectSign id={one.id} />
                             <div>
                                 <p className='plrs-label'><bdi>{called(one.id)}</bdi> <span className='plrs-number'>{one.level.toLocaleString(locale)}</span></p>
                                 <p className='plrs-quiet plrs-number'>{time(one.seconds)}</p>
@@ -89,7 +91,7 @@ function AskEffect({ name, effects, infinite, onClose }: { name: string; effects
                 }}
             >
                 <Field label={t('effect_which')}>
-                    {(field) => <Select id={field} value={effect} onChange={(value) => { setEffect(String(value)); setProblem(''); }} options={[...all.map((one) => ({ value: one, label: words(one) })), { value: '', label: t('effect_other') }]} />}
+                    {(field) => <div className='plrs-effect-pick'><EffectSign id={id} /><Select id={field} value={effect} onChange={(value) => { setEffect(String(value)); setProblem(''); }} options={[...all.map((one) => ({ value: one, label: words(one) })), { value: '', label: t('effect_other') }]} /></div>}
                 </Field>
                 {effect === '' && <Field label={t('effect_id')} note={t('effect_id_note')}>{(field, note) => <Input id={field} aria-describedby={note} value={typed} maxLength={200} dir='ltr' autoComplete='off' spellCheck={false} onChange={(event) => { setTyped(event.currentTarget.value); setProblem(''); }} />}</Field>}
                 <div className='plrs-give plrs-give-even'>

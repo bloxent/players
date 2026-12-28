@@ -1,8 +1,9 @@
-import { Button, Card, Dialog, NumberInput, Tooltip } from '@pterodactyl/sdk';
+import { Button, Card, Dialog, NumberInput } from '@pterodactyl/sdk';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent as Pressed } from 'react';
 import type { Action, Body, Card as About, Item } from './api';
 import { Field, idOf, ItemField, useDo } from './Ask';
-import { signOf, Thing } from './things';
+import { known, Outline, Thing, unknown, WhySigns } from './game/Thing';
+import { useGame } from './game/state';
 import { mark } from './mark';
 import { useWords } from './words';
 
@@ -19,7 +20,6 @@ function most(id: string): number | undefined {
 
 const range = (count: number, from = 0) => Array.from({ length: count }, (_, n) => n + from);
 const worn = ['armor.head', 'armor.chest', 'armor.legs', 'armor.feet', 'weapon.offhand'];
-const ghosts: Record<string, string> = { 'armor.head': 'iron_helmet', 'armor.chest': 'iron_chestplate', 'armor.legs': 'iron_leggings', 'armor.feet': 'iron_boots', 'weapon.offhand': 'shield' };
 const parted = { 'armor.head': 'on_head', 'armor.chest': 'on_chest', 'armor.legs': 'on_legs', 'armor.feet': 'on_feet', 'weapon.offhand': 'on_offhand' } as Record<string, string>;
 
 type Open = { at: string; item?: Item };
@@ -91,6 +91,7 @@ export default function Bag({ about, body, why }: { about: About; body: Body; wh
                     {more.length > 0 && <List title={t('elsewhere')} items={more} onOpen={setOpen} />}
                 </div>
             )}
+            <WhySigns things={all} />
             {drag.at && <Carried at={drag.at} item={by.get(drag.from)} />}
             {open && <Look open={open} about={about} why={why} onMove={moves && !list && open.item?.mark && open.at ? () => { setHeld(open); setOpen(null); } : undefined} onClose={() => setOpen(null)} />}
         </Card>
@@ -153,13 +154,45 @@ function useDrag(drop: (from: string, to: string) => void) {
 }
 
 const Carried = ({ at, item }: { at: { x: number; y: number }; item?: Item }) =>
-    item ? <span className='plrs-carried' style={{ transform: `translate(${at.x}px, ${at.y}px)` }} aria-hidden><Thing id={item.id} /></span> : null;
+    item ? <span className='plrs-carried' style={{ transform: `translate(${at.x}px, ${at.y}px)` }} aria-hidden><Thing thing={item} /></span> : null;
+
+type Beside = { place: string; top: number; left?: number; right?: number; above?: boolean };
+
+/**
+ * What is known about the thing under the mouse, beside the whole bag and at the height of the thing: over the thing it would cover its neighbours
+ * and the headings. Only where there is no room on either side does it stand above the thing.
+ */
+function beside(slot: HTMLElement): Beside {
+    const place = slot.dataset.at!;
+    const own = slot.getBoundingClientRect();
+    const grids = [...slot.closest('.plrs-bags')!.querySelectorAll('.plrs-grid')].map((one) => one.getBoundingClientRect());
+    const [first, last] = [Math.min(...grids.map((one) => one.left)), Math.max(...grids.map((one) => one.right))];
+    const wide = document.documentElement.clientWidth;
+    const top = Math.max(8, Math.min(own.top, window.innerHeight - 280));
+    if (wide - last >= 250) return { place, top, left: last + 12 };
+    if (first >= 250) return { place, top, right: wide - first + 12 };
+    const left = Math.max(8, Math.min(own.left, wide - 260));
+    return own.top > 240 ? { place, top: own.top - 8, left, above: true } : { place, top: own.bottom + 8, left };
+}
 
 /** One stop for the Tab key, and arrows inside, as in the game's own grid. */
 function Grid({ places, by, label, name, puts, onOpen }: { places: string[]; by: Map<string | undefined, Item>; label: string; name: string; puts: boolean; onOpen: (open: Open) => void }) {
     const { t, dir } = useWords();
     const box = useRef<HTMLDivElement>(null);
+    const about = useId();
+    const game = useGame();
+    const drawn = (item: Item) => game.state === 'waiting' || (game.state === 'ready' && known(game.pack, item));
     const [at, setAt] = useState(0);
+    const [tip, setTip] = useState<Beside | null>(null);
+    const told = tip && by.get(tip.place);
+    useEffect(() => {
+        if (!tip) return;
+        // The place is one of the window, so it is only right until something moves.
+        const away = (event: Event) => (!(event instanceof KeyboardEvent) || event.key === 'Escape') && setTip(null);
+        for (const what of ['scroll', 'resize', 'keydown', 'pointerdown'] as const) window.addEventListener(what, away, { capture: true });
+        return () => { for (const what of ['scroll', 'resize', 'keydown', 'pointerdown'] as const) window.removeEventListener(what, away, { capture: true }); };
+    }, [tip]);
+    const show = (slot: HTMLElement) => setTip(beside(slot));
     const move = (event: KeyboardEvent) => {
         const line = name === 'worn' ? 1 : 9;
         const wide = getComputedStyle(box.current!).gridTemplateColumns.split(' ').length;
@@ -173,7 +206,7 @@ function Grid({ places, by, label, name, puts, onOpen }: { places: string[]; by:
     };
     return (
         // The game's grid reads from the left in every language.
-        <div ref={box} className='plrs-grid' data-name={name} dir={name === 'worn' ? undefined : 'ltr'} role='group' aria-label={label} onKeyDown={move}>
+        <div ref={box} className='plrs-grid' data-name={name} dir={name === 'worn' ? undefined : 'ltr'} role='group' aria-label={label} onKeyDown={move} onPointerLeave={() => setTip(null)}>
             {places.map((place, n) => {
                 const item = by.get(place);
                 const spoken = parted[place] ? t(parted[place]) : t('slot', { number: n + 1 });
@@ -181,25 +214,42 @@ function Grid({ places, by, label, name, puts, onOpen }: { places: string[]; by:
                 if (!item) {
                     return (
                         <button key={place} type='button' {...common} data-empty aria-disabled={!puts} aria-label={`${spoken}: ${t(puts ? 'slot_put' : 'slot_empty')}`} onClick={() => puts && onOpen({ at: place })}>
-                            {ghosts[place] && <Thing id={ghosts[place]} />}
+                            {parted[place] && <Outline place={place} />}
                         </button>
                     );
                 }
                 return (
-                    <Tooltip key={place} content={<Facts item={item} />} placement='top' delay={120}>
-                        <button type='button' {...common} aria-label={`${spoken}: ${item.called ?? item.name ?? item.id}, ${item.count}`} onClick={() => onOpen({ at: place, item })}>
-                            <Thing id={item.id} />
-                            {signOf(item.id).sign === 'unknown' && <span className='plrs-slot-name'>{item.name ?? item.id}</span>}
-                            {item.enchantments && <span className='plrs-slot-magic' aria-hidden />}
-                            {item.count > 1 && <span className='plrs-slot-count' aria-hidden>{item.count}</span>}
-                            <Wear item={item} />
-                        </button>
-                    </Tooltip>
+                    <button
+                        key={place}
+                        type='button'
+                        {...common}
+                        aria-label={`${spoken}: ${item.called ?? item.name ?? item.id}, ${item.count}`}
+                        aria-describedby={tip?.place === place ? about : undefined}
+                        onPointerEnter={(event) => event.pointerType !== 'touch' && !event.buttons && show(event.currentTarget)}
+                        onPointerLeave={() => setTip(null)}
+                        onFocus={(event) => { setAt(n); if (event.currentTarget.matches(':focus-visible')) show(event.currentTarget); }}
+                        onBlur={() => setTip(null)}
+                        onClick={() => { setTip(null); onOpen({ at: place, item }); }}
+                    >
+                        <Thing thing={item} slot most={most(item.id)} />
+                        {!drawn(item) && <Marks item={item} />}
+                    </button>
                 );
             })}
+            {told && <div id={about} role='tooltip' className='plrs-beside' data-above={tip.above} style={{ top: tip.top, left: tip.left, right: tip.right }}><Facts item={told} /></div>}
         </div>
     );
 }
+
+/** What stands over a drawn sign. Over the game's own picture the game's own digits and bar are drawn with it. */
+const Marks = ({ item }: { item: Item }) => (
+    <>
+        {unknown(item.id) && <span className='plrs-slot-name'>{item.name ?? item.id}</span>}
+        {item.enchantments && <span className='plrs-slot-magic' aria-hidden />}
+        {item.count > 1 && <span className='plrs-slot-count' aria-hidden>{item.count}</span>}
+        <Wear item={item} />
+    </>
+);
 
 function Wear({ item }: { item: Item }) {
     const whole = most(item.id);
@@ -213,7 +263,7 @@ function Wear({ item }: { item: Item }) {
 }
 
 /** Everything known about a thing. In the tooltip and, for fingers, in the box that opens. */
-function Facts({ item, bare }: { item: Item; bare?: boolean }) {
+function Facts({ item, bare, counted }: { item: Item; bare?: boolean; counted?: boolean }) {
     const { t, locale, dir } = useWords();
     const named = (one: Item) => one.name ?? t('item_unknown', { id: one.id });
     const whole = most(item.id);
@@ -221,7 +271,7 @@ function Facts({ item, bare }: { item: Item; bare?: boolean }) {
         <div className='plrs-thing-facts' dir={dir}>
             {!bare && <strong><bdi>{item.called ?? named(item)}</bdi></strong>}
             {item.called && <span><bdi>{named(item)}</bdi></span>}
-            <span>{t('how_many', { count: item.count.toLocaleString(locale) })}</span>
+            {!counted && <span>{t('how_many', { count: item.count.toLocaleString(locale) })}</span>}
             {item.enchantments?.map((one) => (
                 <span key={one.id}><bdi>{one.name ?? t('enchantment_unknown', { id: one.id })} {one.level}</bdi></span>
             ))}
@@ -249,7 +299,7 @@ function List({ title, items = [], onOpen }: { title: string; items?: Item[]; on
                     {items.map((item, n) => (
                         <li key={item.at ?? n}>
                             <button type='button' className='plrs-tile' onClick={() => onOpen({ at: item.at ?? '', item })}>
-                                <Thing id={item.id} />
+                                <Thing thing={item} />
                                 <span className='plrs-tile-text'>
                                     <bdi className='plrs-tile-name'>{item.called ?? item.name ?? t('item_unknown', { id: item.id })}</bdi>
                                     <small>{[item.on && t(`on_${item.on}`), item.enchantments && t('enchanted'), item.inside?.length ? t('inside', { count: item.inside.length }) : ''].filter(Boolean).join(', ')}</small>
@@ -283,7 +333,7 @@ function Look({ open: { at, item }, about, why, onMove, onClose }: { open: Open;
         if (await doing(about, setProblem)) onClose();
     };
     const can = item ? has('take') || has('amount') : has('put');
-    const title = sure ? t('ask_take', { item: item?.called ?? item?.name ?? '' }) : item ? <span className='plrs-look-title'><Thing id={item.id} size={28} /><bdi>{item.called ?? item.name ?? t('item_unknown', { id: item.id })}</bdi></span> : t('ask_put');
+    const title = sure ? t('ask_take', { item: item?.called ?? item?.name ?? '' }) : item ? <span className='plrs-look-title'><Thing thing={item} /><bdi>{item.called ?? item.name ?? t('item_unknown', { id: item.id })}</bdi></span> : t('ask_put');
 
     return (
         <Dialog open onClose={onClose} preventExternalClose={busy} title={title} description={sure ? t('ask_take_text') : item ? undefined : t('ask_put_text')}>
@@ -299,13 +349,13 @@ function Look({ open: { at, item }, about, why, onMove, onClose }: { open: Open;
             >
                 {item && !sure && (
                     <>
-                        <Facts item={item} bare />
+                        <Facts item={item} bare counted={has('amount') && plain} />
                         <code className='plrs-id' dir='ltr'>{item.id}</code>
                         {item.inside && item.inside.length > 0 && (
                             <ul className='plrs-inside'>
                                 {item.inside.map((one, n) => (
                                     <li key={n}>
-                                        <Thing id={one.id} />
+                                        <Thing thing={one} />
                                         <bdi>{one.called ?? one.name ?? one.id}</bdi>
                                         <span className='plrs-number'>{one.count.toLocaleString(locale)}</span>
                                     </li>

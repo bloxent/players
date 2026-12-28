@@ -11,7 +11,7 @@ use Pterodactyl\Services\Extensions\ExtensionSettingDefinition as Setting;
 /** What the owner of the panel decided. */
 final class Rules
 {
-    private const array DEFAULTS = ['mojang' => true, 'console' => true, 'live' => true, 'strict' => true, 'strip' => true];
+    private const array DEFAULTS = ['mojang' => true, 'pictures' => true, 'console' => true, 'live' => true, 'strict' => true, 'strip' => true];
 
     /** @return list<Setting> */
     public static function form(): array

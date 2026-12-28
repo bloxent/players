@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace Players;
 
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\File;
+use Players\Pictures\Store;
+use Pterodactyl\Events\Extensions\ExtensionRemoved;
 use Pterodactyl\Extensions\ExtensionProvider;
 use Pterodactyl\Services\Extensions\ExtensionSettingsDefinition;
 
@@ -34,11 +38,17 @@ final class PlayersProvider extends ExtensionProvider
         }
         // The menu of every server asks this: it goes along with the panel's own answer.
         Along::with($this->id(), PlayersController::known(...));
+        // The panel deletes our files before it says "removed": what clears up must need none of our classes.
+        Event::listen(static function (ExtensionRemoved $event): void {
+            $event->identifier === 'players' && File::deleteDirectory(storage_path('app/players-pictures'));
+        });
         // One short question a minute to our own tables, and nothing more while no ban is over. The nodes are asked in the queue.
         $this->registerSchedule(function (Schedule $schedule): void {
             $schedule->call(function (): void {
                 Lift::dispatch();
             })->everyMinute()->when(Timed::waits(...))->name('players:lift');
+            // Once a day, and only where there is something: pictures of versions nobody runs any more.
+            $schedule->call(Store::tidy(...))->dailyAt('04:23')->when(fn (): bool => is_dir(Store::folder()))->name('players:pictures');
         });
     }
 }

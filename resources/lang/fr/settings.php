@@ -8,6 +8,8 @@ return [
     'right_operator' => 'Nommer des opérateurs et retirer ce droit. Exige aussi le droit d\'utiliser la console, ou de modifier les fichiers serveur arrêté.',
     'mojang' => 'Interroger Mojang',
     'mojang_help' => 'Pour les visages, et pour l\'identifiant d\'un nom quand un serveur est arrêté. C\'est le panel qui demande, jamais le navigateur, et il garde les réponses. Désactivé : visages dessinés seulement.',
+    'pictures' => 'Images du jeu',
+    'pictures_help' => 'Les objets, les cœurs et les effets ont le même aspect que dans Minecraft. Les images appartiennent à Mojang et ne font pas partie de cette extension : le panel les prend une fois par version sur les serveurs de Mojang, et seulement pour les serveurs qui ont accepté l\'EULA de Mojang. Seules les personnes autorisées à voir cette page les reçoivent. Désactivé : signes dessinés, et ce qui était gardé est supprimé.',
     'console' => 'Demander à la console qui est en ligne',
     'console_help' => 'Quand la liste des serveurs ne donne pas de noms, la commande list est envoyée, au plus toutes les 25 secondes et seulement si la page est ouverte. Elle apparaît dans la console. Désactivé : le journal est lu à la place.',
     'live' => 'Demander l\'état actuel d\'une personne',

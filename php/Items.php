@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Players;
 
+use Players\Pictures\Look;
+
 /** One thing in an inventory, from the notation before and after Minecraft 1.20.5. */
 final class Items
 {
@@ -68,6 +70,7 @@ final class Items
             'enchantments' => $enchantments,
             'damage' => (int) ($new['minecraft:damage'] ?? $old['Damage'] ?? 0),
             'inside' => $inside ? self::inside($new, $old) : [],
+            'look' => Look::of($stack),
         ], fn (mixed $value): bool => $value !== null && $value !== [] && $value !== 0);
     }
 

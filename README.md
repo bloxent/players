@@ -52,11 +52,19 @@ Choose one of the worlds the server really has. The place they are at is filled 
 
 ### See and change the inventory
 
-Point at a place, or go there with the arrow keys, to read what lies in it. Click it to take it away, change the number, or put something in.
+Everything looks as it does in the game: the same pictures, the same blocks at the same angle, the numbers, the bar of wear and the shimmer of enchantments. Point at a place, or go there with the arrow keys, to read what lies in it. Click it to take it away, change the number, or put something in.
 
-![The inventory of Benno as a grid, with the details of a sword](art/inventory.webp)
+![The inventory of Benno with the game's own pictures](art/inventory.webp)
+
+![Beside the inventory stands what the sword under the mouse is](art/details.webp)
 
 ![Dialog to take away a thing or change its number](art/item.webp)
+
+### Choose a thing by its picture
+
+Give something, or put it into an empty place: all things of the server's version are there to choose from, found by any part of their name. An id from a mod can be typed as before.
+
+![Dialog to give Benno something, with the pictures of the things to choose from](art/give.webp)
 
 ### Move things
 
@@ -124,12 +132,6 @@ A message appears in the chat of this person only.
 
 ![Dialog with a message to Benno](art/message.webp)
 
-### Give something
-
-Type the id of an item and the number.
-
-![Dialog to give Benno an item](art/give.webp)
-
 ### Ban with a reason
 
 The page asks before it bans.
@@ -142,7 +144,26 @@ Who came and went on one day, with a line for each person.
 
 ![A day with the times of three people](art/day.webp)
 
-### Other games
+### The game's pictures
+
+They belong to Mojang, so none of them is in this extension. The panel takes them from the game's own file, which Mojang hands out on its servers:
+
+- **Only for servers that have accepted Mojang's EULA**: `eula.txt` with `eula=true`, which is there on every Java server that has ever run. A Bedrock server must have started once.
+- **Once for each version, for the whole panel**, in the queue. It took 6 to 8 seconds here; until then the places stay empty, their names can be read, and the page changes by itself. Size and checksum are compared.
+- **Little is kept**: 170 to 420 KB for a version, in `storage/app/players-pictures`. The game's file itself (10 to 40 MB) is deleted at once. A version nobody looked at for 30 days goes too.
+- **Only signed-in people who may see the page** get them.
+- The version is the one the saved world says. Before Minecraft 1.9 a world did not say it; those get the pictures of 1.8.9. Bedrock servers, and versions Mojang does not list, are shown with the pictures of the newest version.
+- The owner can switch it off ("Pictures of the game"). Then, and while Mojang cannot be reached, the page shows drawn signs of our own and says why.
+
+The browser draws them from the game's models. All things of five versions were drawn and looked at: 1.8.9 (512), 1.12.2 (615), 1.20.4 (1311), 1.21.4 (1384) and 26.4.1 (1685). For seven more, 1.9.4, 1.13.2, 1.16.5, 1.18.2, 1.20.6, 1.21.5 and 1.21.10, a test found a whole picture for every thing.
+
+What is different from the game:
+
+- Things from mods, and the pictures of resource packs, are not read. The files of mods are too large to fetch through the node for a page.
+- Compass, clock and light show one fixed state, a map shows no land, and a bow is not drawn back. Enchantments shimmer a little slower than in the game.
+- The points for armour are those of the armour itself. What a data pack or a command changed about it is not counted.
+
+## Other games
 
 The same page for another game shows what that game has, and says what is missing. These pictures come from pretended game servers.
 
@@ -212,7 +233,7 @@ Good to know:
 - **A weaker effect does not replace a stronger one.** That is the game's own rule, and the page then says so.
 - **"Begin anew"** takes the inventory, place and condition, the statistics and the advancements, each only if you choose it. The copy lies on the server in `.byp-players` until somebody deletes it.
 - **An address can belong to many people**, a family or a school. The page never shows the address of a person who plays: "Ban address" lets the server find it. It appears only in the list of banned addresses, and in the panel's activity log without its last part.
-- Every sign of a thing is our own drawing and shows its kind and material. Things from mods it does not know get a neutral sign; the name is always there to read.
+- **The pictures are the game's own** and come from Mojang, see [The game's pictures](#the-games-pictures). Things from mods are drawn signs of our own that show kind and material, or a neutral sign; the name is always there to read.
 
 ## Other games
 
@@ -290,6 +311,7 @@ Admin, Extensions, Players:
 
 | Setting | At first | What it does |
 |---|---|---|
+| Pictures of the game | on | Things, hearts, food, armour, experience, effects and advancements look as in Minecraft. See [The game's pictures](#the-games-pictures). Off: drawn signs, and what was kept is deleted within a day |
 | Ask Mojang | on | Faces, and the id that belongs to a name while a server is off. Off: only drawn faces, and somebody the server has never seen cannot be added while it is off, unless the server runs with `online-mode=false` |
 | Ask the console who is on | on | Sends `list` when the server list gives no names: at most every 25 seconds, only while somebody has the page open. It is visible in the console. Off: the log is read instead |
 | Ask how somebody is now | on | Asks a Minecraft Java server for health, food, place and things of the person whose page is open. It is visible in the console. It is asked once for everybody who looks, only about people who are on, and at most 60 times a minute for a server. Off: only the saved file is read |
@@ -322,6 +344,13 @@ With "Ask Mojang" on, the panel (never the browser) asks Mojang's own servers:
 | `sessionserver.mojang.com`, `textures.minecraft.net` | somebody with a real account is on the page | the id of that account |
 | `api.minecraftservices.com` | somebody new is added while a server is off | the name |
 
+With "Pictures of the game" on, it also asks, once for each version of the game:
+
+| Address | When | What is sent |
+|---|---|---|
+| `piston-meta.mojang.com` | the pictures of a version are missing | the version |
+| `piston-data.mojang.com`, `launcher.mojang.com` | the same | nothing more: it is the address of the game's file |
+
 Faces are kept for a week, skins for a day, ids for a day. All servers of the panel together ask at most 60 times a minute. Nothing else leaves the panel. Addresses of people (IP) in the logs are neither shown nor kept; only addresses that are banned are shown, to those with the right for it.
 
 To see who is on, the panel also connects to the server's own address and port, as set by the administrator.
@@ -348,7 +377,8 @@ Nothing here needs another extension. What is not installed, or may not be seen,
 - A list that is damaged, too large (4 MB, `server.properties` 1 MB) or not readable is named on the page and never written. Everything else keeps working. While `server.properties` cannot be read, nobody new can be added with the server off, because it says where ids come from.
 - Nothing can keep a server from starting while a list is being saved. Its state is asked right before and right after; if it started in between, the page and the log say that the change may not count.
 - A ban can last from an hour to 90 days. The game's own command knows no end, so the panel lifts such a ban itself: it looks every minute whether a ban is over, and does it later if the panel, its scheduler or the node was away. A ban somebody made anew meanwhile stays. This needs the panel's scheduler (its cron entry) and its queue worker, which the panel needs anyway. The nodes are asked in the queue, so one that is slow or away holds up neither the panel nor the bans on other nodes. A ban made while the server was off also has its end in the server's file.
-- The game's own pictures of things are not shown: they belong to its maker. The signs and the drawn faces are our own.
+- Panels with several machines: the queue worker and the web server must share `storage/`, or the game's pictures are only on one of them. The page then shows drawn signs.
+- The wiped copies under "Begin anew" say what is in them (inventory, statistics, advancements), not which things.
 - Things from before Minecraft 1.8 have numbers. Their names come from [minecraft-data](https://github.com/PrismarineJS/minecraft-data) by PrismarineJS (MIT); a number that is not in it is shown as one.
 - When the server answers nothing to a command, the page can only say that it was sent.
 - Plugins that replace commands such as `ban` or `kick` get them like any other line in the console. The page knows the answers of the game itself and of EssentialsX. When another plugin answers in its own words, the page says that nobody knows whether it worked.
@@ -358,7 +388,7 @@ Nothing here needs another extension. What is not installed, or may not be seen,
 
     byp remove players
 
-It leaves nothing on the servers. Its three tables (ends of bans, people seen, history and notes) stay in the panel's database and are used again after a
+It leaves nothing on the servers, and the pictures of the game go with it. When you switched the extension off first, the panel does not tell it that it is being removed: then delete `storage/app/players-pictures` by hand. Its three tables (ends of bans, people seen, history and notes) stay in the panel's database and are used again after a
 new install. `DROP TABLE plrs_bans, plrs_seen, plrs_log;` and `DELETE FROM migrations WHERE migration LIKE '%_create_plrs_%';` remove them. What you changed (bans, whitelist, operators) belongs to the server and stays. A ban for a time that was made while the server ran then has no end any more: lift those first.
 
 ## Build it yourself
@@ -367,9 +397,9 @@ new install. `DROP TABLE plrs_bans, plrs_seen, plrs_log;` and `DELETE FROM migra
 
 `bash tests/run.sh <panel>` runs every test on a test panel of your computer that has the extension installed, and ends with 0 when all is right.
 
-Tests: `tests/lift.php` puts a silent, a slow and a broken node beside the real one, `tests/attack.php` tries every right alone and hostile input, and `tests/desk.php` tries the desk against a pretended console that is late, cut, crowded or gone. `php tests/units.php` and `php tests/others.php` need only PHP (`tests/games.php` runs in a test panel like `tests/panel.php`). `units.php` needs PHP with zlib, mbstring and gd. `tests/panel.php` runs inside a test panel with a real node and makes a server of its own; its first lines say how. Not on a panel people use.
+Tests: `tests/lift.php` puts a silent, a slow and a broken node beside the real one, `tests/attack.php` tries every right alone and hostile input, and `tests/desk.php` tries the desk against a pretended console that is late, cut, crowded or gone. `tests/pictures.php` fetches the game's pictures from a pretended Mojang that is wrong, cut, hostile or away, and `node tests/pictures.mjs <folder>` fails when one thing of a version has no picture. `php tests/units.php` and `php tests/others.php` need only PHP (`tests/games.php` runs in a test panel like `tests/panel.php`). `units.php` needs PHP with zlib, mbstring and gd. `tests/panel.php` runs inside a test panel with a real node and makes a server of its own; its first lines say how. Not on a panel people use.
 
-Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft. By Zrzur.
+Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft. The game's pictures belong to Mojang and are not part of this extension. By Zrzur.
 
 ## Made by Zrzur
 

@@ -8,6 +8,8 @@ return [
     'right_operator' => 'Nombrar operadores y quitarlos. También requiere el permiso de consola, o cambiar archivos con el servidor apagado.',
     'mojang' => 'Consultar a Mojang',
     'mojang_help' => 'Para las caras y para el id de un nombre con el servidor apagado. Pregunta el panel, nunca el navegador, y guarda las respuestas. Desactivado: solo caras dibujadas.',
+    'pictures' => 'Imágenes del juego',
+    'pictures_help' => 'Los objetos, los corazones y los efectos se ven como en Minecraft. Las imágenes son de Mojang y no forman parte de esta extensión: el panel las toma una vez por versión de los servidores de Mojang, y solo para servidores que hayan aceptado el EULA de Mojang. Solo las recibe quien puede ver esta página. Desactivado: signos dibujados, y lo guardado se borra.',
     'console' => 'Preguntar a la consola quién está',
     'console_help' => 'Si la lista de servidores no da nombres, se envía el comando list, como mucho cada 25 segundos y solo con la página abierta. Se ve en la consola. Desactivado: se lee el registro.',
     'live' => 'Preguntar cómo está alguien ahora',

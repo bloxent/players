@@ -3,6 +3,9 @@ import { useId, type ReactNode } from 'react';
 import type { Action, Body, Card as About, Spot } from './api';
 import Around from './Around';
 import { useDo, Where, type Question } from './Ask';
+import { effectName } from './game/colours.ts';
+import { armour, Experience, Row as Drawn } from './game/Signs';
+import { useGame } from './game/state';
 import { exactly } from './when';
 import { useWords } from './words';
 
@@ -24,7 +27,7 @@ const leg = 'M17.3 3.6c2.4 3 1.6 7.4-1.6 9.8-2.5 1.9-5.4 2.2-7.2.9L5.8 11.6c-1.3
 const bone = 'M8.6 13.4 6.6 11.4 4.3 13.7a2 2 0 0 0-2.6 2.9 2 2 0 0 0 1.7.1 2 2 0 0 0 .1 1.7 2 2 0 0 0 2.9-2.6z';
 
 /** Ten signs, each for two points, as the game shows them. Only to look at: the number stands beside them. */
-function Row({ sign, value, most }: { sign: 'heart' | 'leg'; value: number; most: number }) {
+function Plain({ sign, value, most }: { sign: 'heart' | 'leg'; value: number; most: number }) {
     const id = useId();
     const many = Math.min(20, Math.max(1, Math.ceil(most / 2)));
     const points = Math.ceil(value * (most > 40 ? 40 / most : 1));
@@ -53,6 +56,12 @@ export default function Condition({ about, body, why, ask }: Props) {
     const has = (action: Action) => about.can.actions.includes(action);
     const off = why !== null || busy;
     const now = (action: Action) => void doing({ action, name });
+    const game = useGame();
+    // While the pictures are on their way the place stays empty and as large as it will be; our own signs are only for when there are none.
+    const drawn = game.state === 'off';
+    const under = (effect: string) => body.effects?.some((one) => effectName(one.id) === effect) ?? false;
+    const hurt = under('poison') ? 'poisoned' : under('wither') ? 'withered' : 'heart';
+    const protection = armour(body.worn);
     const number = (value: number, most: number) => <span className='plrs-number'>{t('of', { value: value.toLocaleString(locale), most: most.toLocaleString(locale) })}</span>;
 
     return (
@@ -60,22 +69,25 @@ export default function Condition({ about, body, why, ask }: Props) {
             <h2 className='plrs-part-title'>{t('state')}</h2>
             <div className='plrs-gauges'>
                 {body.health !== null && (
-                    <Gauge label={t('health')} value={number(body.health, body.health_most)} sign={<Row sign='heart' value={body.health} most={body.health_most} />}>
+                    <Gauge label={t('health')} value={number(body.health, body.health_most)} sign={drawn ? <Plain sign='heart' value={body.health} most={body.health_most} /> : <Drawn kind={hurt} value={body.health} most={body.health_most} />}>
                         {has('heal') && <Button isSecondary disabled={off} onClick={() => now('heal')}>{t('heal')}</Button>}
                         {has('damage') && <Button.Danger isSecondary disabled={off} onClick={() => ask('damage')}>{t('do_damage')}</Button.Danger>}
                     </Gauge>
                 )}
                 {body.food !== null && (
-                    <Gauge label={t('food')} value={number(body.food, 20)} sign={<Row sign='leg' value={body.food} most={20} />}>
+                    <Gauge label={t('food')} value={number(body.food, 20)} sign={drawn ? <Plain sign='leg' value={body.food} most={20} /> : <Drawn kind={under('hunger') ? 'hunger' : 'food'} value={body.food} most={20} />}>
                         {has('feed') && <Button isSecondary disabled={off} onClick={() => now('feed')}>{t('feed')}</Button>}
                         {has('starve') && <Button.Danger isSecondary disabled={off} onClick={() => ask('starve')}>{t('do_starve')}</Button.Danger>}
                     </Gauge>
                 )}
+                {!drawn && protection ? (
+                    <Gauge label={t('armour')} value={number(protection, 20)} sign={<Drawn kind='armour' value={protection} most={20} />} />
+                ) : null}
                 {body.level !== null && (
                     <Gauge
                         label={t('xp')}
                         value={<span className='plrs-number'>{t('level_now', { level: body.level.toLocaleString(locale) })}</span>}
-                        sign={body.bar !== null && <span className='plrs-xp' aria-hidden><span style={{ transform: `scaleX(${body.bar})` }} /></span>}
+                        sign={!drawn ? <Experience level={body.level} bar={body.bar ?? 0} /> : body.bar !== null && <span className='plrs-xp' aria-hidden><span style={{ transform: `scaleX(${body.bar})` }} /></span>}
                     >
                         {has('xp') && <Button isSecondary disabled={off} onClick={() => ask('xp')}>{t('xp_change')}</Button>}
                     </Gauge>
@@ -85,13 +97,13 @@ export default function Condition({ about, body, why, ask }: Props) {
     );
 }
 
-const Gauge = ({ label, value, sign, children }: { label: string; value: ReactNode; sign: ReactNode; children: ReactNode }) => (
+const Gauge = ({ label, value, sign, children }: { label: string; value: ReactNode; sign: ReactNode; children?: ReactNode }) => (
     <div className='plrs-gauge'>
         <div className='plrs-gauge-text'>
             <p><span className='plrs-label'>{label}</span> {value}</p>
             {sign}
         </div>
-        <div className='plrs-gauge-do'>{children}</div>
+        {children && <div className='plrs-gauge-do'>{children}</div>}
     </div>
 );
 

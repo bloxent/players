@@ -2,6 +2,7 @@ import { Button, Card, Dialog, Input } from '@pterodactyl/sdk';
 import { useId, useState } from 'react';
 import { useAdvances, why as wrong, type Advance, type Card as About } from './api';
 import { useDo } from './Ask';
+import { AdvanceSign } from './game/Signs';
 import { mark } from './mark';
 import { Waiting } from './Page';
 import { exactly } from './when';
@@ -84,6 +85,7 @@ export default function Advances({ about, who }: { about: About; who: string }) 
         return (
             <li className='plrs-advance'>
                 <span className='plrs-dot' data-on={one.done} aria-hidden />
+                <AdvanceSign id={one.id} done={one.done} />
                 <span className='plrs-row-text'>
                     <span className='plrs-label'><bdi>{one.name ?? one.id}</bdi></span>
                     <span className='plrs-quiet plrs-number' title={one.done && one.at ? exactly(moment(one.at), locale) : undefined}>{one.done ? (one.at ? t('adv_at', { when: new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(moment(one.at) * 1000) }) : t('adv_done')) : one.steps ? t('adv_steps', { count: one.steps }) : t('adv_open')}</span>

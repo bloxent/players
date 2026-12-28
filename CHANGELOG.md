@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.0
+
+- Things look as in the game: the same pictures, blocks at the same angle, numbers, wear and the shimmer of enchantments, also for potions, banners, shields, heads, dyed and trimmed armour
+- Hearts, food, armour points, experience, effects and the frames of advancements are the game's own too
+- Choose a thing to give by its picture, out of all things of the server's version
+- The pictures come from Mojang, once for each version, and only for servers that have accepted its EULA. New setting for the owner: "Pictures of the game". Off, or without Mojang: the drawn signs as before
+- What is known about a thing stands beside the inventory and no longer covers its neighbours
+- The box of a thing says its number once
+- No ring around a whole box that has just opened
+- Room at the end of the page, so that a button in the corner of the window covers nothing
+
 ## 1.3.0
 
 - Effects: see which ones somebody has, give any effect with strength and time, take one away or all

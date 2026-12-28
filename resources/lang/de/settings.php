@@ -8,6 +8,8 @@ return [
     'right_operator' => 'Personen zu Operatoren machen und das zurücknehmen. Braucht auch das Recht für die Konsole oder, bei ausgeschaltetem Server, zum Ändern von Dateien.',
     'mojang' => 'Mojang fragen',
     'mojang_help' => 'Für Gesichter und für die ID eines Namens, solange ein Server aus ist. Es fragt das Panel, nie der Browser, und es merkt sich die Antworten. Aus: nur gezeichnete Gesichter.',
+    'pictures' => 'Bilder des Spiels',
+    'pictures_help' => 'Dinge, Herzen und Effekte sehen aus wie in Minecraft. Die Bilder gehören Mojang und sind nicht Teil dieser Erweiterung: Das Panel holt sie einmal je Version von Mojangs eigenen Servern, und nur für Server, die Mojangs EULA angenommen haben. Nur wer diese Seite sehen darf, bekommt sie. Aus: gezeichnete Zeichen, und das Aufgehobene wird gelöscht.',
     'console' => 'Die Konsole fragen, wer da ist',
     'console_help' => 'Wenn die Serverliste keine Namen liefert, wird der Befehl list geschickt, höchstens alle 25 Sekunden und nur, solange jemand die Seite offen hat. Er steht in der Konsole. Aus: Stattdessen wird das Log gelesen.',
     'live' => 'Fragen, wie es jemandem gerade geht',

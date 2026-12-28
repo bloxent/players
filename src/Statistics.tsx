@@ -1,7 +1,7 @@
 import { Button, Card, Dialog, Input } from '@pterodactyl/sdk';
 import { useId, useState, type ReactNode } from 'react';
 import type { Counted, Statistics as Numbers } from './api';
-import { Thing } from './things';
+import { Thing } from './game/Thing';
 import { length } from './when';
 import { mark } from './mark';
 import { useWords } from './words';
@@ -71,7 +71,7 @@ function Lines({ kind, lines, most }: { kind: Kind; lines: Counted[]; most: numb
         <ul className='plrs-counts'>
             {lines.map((one) => (
                 <li key={one.id}>
-                    {(kind === 'broken' || kind === 'used') && <Thing id={one.id} />}
+                    {(kind === 'broken' || kind === 'used') && <Thing thing={{ id: one.id }} />}
                     <bdi>{name(one)}</bdi>
                     <span className='plrs-number'>{kind === 'ways' ? far(one.count, locale) : one.count.toLocaleString(locale)}</span>
                     <span className='plrs-count-bar' aria-hidden><span style={{ transform: `scaleX(${one.count / (most || 1)})` }} /></span>

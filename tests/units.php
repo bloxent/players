@@ -27,7 +27,7 @@ use Players\Snbt;
 use Players\Talk;
 use Players\Visits;
 
-spl_autoload_register(fn (string $class) => @include __DIR__.'/../php/'.substr($class, 8).'.php');
+spl_autoload_register(fn (string $class) => @include __DIR__.'/../php/'.strtr(substr($class, 8), '\\', '/').'.php');
 require __DIR__.'/writer.php';
 
 $asked = $wrong = 0;

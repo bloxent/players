@@ -2,6 +2,7 @@ import { Button, Dialog, Input, NumberInput, Select, TextArea, toast } from '@pt
 import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { act, useUuid, why, type Action, type Can, type Desk, type Doing, type Known, type Spot } from './api';
 import { exactly } from './when';
+import { Shelf } from './game/Shelf';
 import { mark } from './mark';
 import { useWords } from './words';
 
@@ -43,7 +44,7 @@ type Way = 'place' | 'to' | 'spawn' | 'died';
 export const lengths: [number, 'hour' | 'day' | 'week', number][] = [[1, 'hour', 1], [6, 'hour', 1], [1, 'day', 24], [3, 'day', 24], [1, 'week', 168], [30, 'day', 24], [90, 'day', 24]];
 
 /** A short list to choose from while typing. Any other id works as well. */
-const things = 'diamond,iron_ingot,gold_ingot,emerald,netherite_ingot,coal,redstone,lapis_lazuli,oak_log,oak_planks,cobblestone,stone,dirt,glass,torch,lantern,chest,crafting_table,furnace,white_bed,bread,cooked_beef,golden_carrot,golden_apple,apple,arrow,bow,crossbow,shield,elytra,firework_rocket,ender_pearl,experience_bottle,name_tag,lead,saddle,water_bucket,bucket,diamond_sword,diamond_pickaxe,diamond_axe,diamond_shovel,iron_pickaxe,iron_sword,diamond_helmet,diamond_chestplate,diamond_leggings,diamond_boots,oak_boat,rail,powered_rail,minecart,shulker_box,book,writable_book,compass,clock,map'.split(',');
+export const usual = 'diamond,iron_ingot,gold_ingot,emerald,netherite_ingot,coal,redstone,lapis_lazuli,oak_log,oak_planks,cobblestone,stone,dirt,glass,torch,lantern,chest,crafting_table,furnace,white_bed,bread,cooked_beef,golden_carrot,golden_apple,apple,arrow,bow,crossbow,shield,elytra,firework_rocket,ender_pearl,experience_bottle,name_tag,lead,saddle,water_bucket,bucket,diamond_sword,diamond_pickaxe,diamond_axe,diamond_shovel,iron_pickaxe,iron_sword,diamond_helmet,diamond_chestplate,diamond_leggings,diamond_boots,oak_boat,rail,powered_rail,minecart,shulker_box,book,writable_book,compass,clock,map'.split(',');
 
 export function Ask({ question, onClose }: { question: Question; onClose: () => void }) {
     const { t, dir, locale } = useWords();
@@ -228,7 +229,7 @@ export function Ask({ question, onClose }: { question: Question; onClose: () => 
                     ))}
                 {action === 'give' && (
                     <div className='plrs-give'>
-                        <ItemField value={item} onChange={change(setItem)} />
+                        <ItemField value={item} onChange={change(setItem)} bedrock={game === 'bedrock'} />
                         <Field label={t('count')}>{(id) => <NumberInput id={id} value={count} min={1} max={6400} onValueChange={setCount} />}</Field>
                     </div>
                 )}
@@ -249,23 +250,16 @@ export function Ask({ question, onClose }: { question: Question; onClose: () => 
 
 export const idOf = (typed: string) => typed.trim().toLowerCase().replace(/ +/g, '_');
 
-/** Any id of the game or of a mod; the short list only helps while typing. */
-export function ItemField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+/** Any id of the game or of a mod. Below it stand the things of this version to choose from, as the game shows them. */
+export function ItemField({ value, onChange, bedrock }: { value: string; onChange: (value: string) => void; bedrock?: boolean }) {
     const { t } = useWords();
-    const list = useId();
     return (
-        <Field label={t('item')} note={t('item_note')}>
-            {(id, note) => (
-                <>
-                    <Input id={id} aria-describedby={note} list={list} value={value} maxLength={120} autoComplete='off' spellCheck={false} dir='ltr' onChange={(event) => onChange(event.currentTarget.value)} />
-                    <datalist id={list}>
-                        {things.map((one) => (
-                            <option key={one} value={one} />
-                        ))}
-                    </datalist>
-                </>
-            )}
-        </Field>
+        <>
+            <Field label={t('item')} note={t('item_note')}>
+                {(id, note) => <Input id={id} aria-describedby={note} value={value} maxLength={120} autoComplete='off' spellCheck={false} dir='ltr' onChange={(event) => onChange(event.currentTarget.value)} />}
+            </Field>
+            <Shelf value={value} bedrock={bedrock} onChange={onChange} />
+        </>
     );
 }
 

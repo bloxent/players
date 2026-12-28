@@ -6,6 +6,7 @@ namespace Players;
 
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
+use Players\Pictures\Png;
 use Throwable;
 
 /** Ids, names and faces from Mojang's own servers. Asked rarely: every answer is kept, and all of the panel together asks at most 60 times a minute. */
@@ -84,6 +85,58 @@ final class Mojang
         $bytes = $answer->ok() ? $answer->body() : '';
 
         return $bytes !== '' && strlen($bytes) <= 65_536 ? $bytes : null;
+    }
+
+    /**
+     * The upper quarter of a skin, where the head and its hat are, as bare points: for heads that lie in a bag. They say themselves which skin they
+     * have; an old one only whose it is, and that is asked only for somebody this server knows.
+     *
+     * @return string|null 64 by 16 points of four bytes
+     */
+    public static function head(string $skin): ?string
+    {
+        if (preg_match('/^[0-9a-f]{20,80}$/D', $skin) !== 1 || ! Rules::get('mojang')) {
+            return null;
+        }
+        $key = "players:mojang:head:$skin";
+        $known = Cache::get($key);
+        if ($known === null) {
+            try {
+                $bytes = self::texture("https://textures.minecraft.net/texture/$skin");
+            } catch (Throwable) {
+                return null;
+            }
+            $picture = $bytes === null ? null : Png::read($bytes, 64);
+            $known = $picture !== null && $picture[0] === 64 && in_array($picture[1], [32, 64], true) ? base64_encode(substr($picture[2], 0, 64 * 16 * 4)) : false;
+            Cache::put($key, $known, $known === false ? 3600 : 604_800);
+        }
+
+        return $known ?: null;
+    }
+
+    /** Which skin somebody has: the last part of its address. */
+    public static function wears(string $id): ?string
+    {
+        if (! Names::atMojang($id)) {
+            return null;
+        }
+        $key = "players:mojang:wears:$id";
+        $known = Cache::get($key);
+        if ($known === null) {
+            try {
+                $answer = self::get(self::PROFILE.str_replace('-', '', $id));
+            } catch (Throwable) {
+                return null;
+            }
+            $known = false;
+            foreach (is_array($answer['properties'] ?? null) ? $answer['properties'] : [] as $one) {
+                $url = ($one['name'] ?? '') === 'textures' ? json_decode((string) base64_decode((string) ($one['value'] ?? '')), true)['textures']['SKIN']['url'] ?? null : null;
+                $known = is_string($url) && preg_match('#/texture/([0-9a-f]{20,80})$#D', $url, $part) === 1 ? $part[1] : $known;
+            }
+            Cache::put($key, $known, 86_400);
+        }
+
+        return $known ?: null;
     }
 
     /**

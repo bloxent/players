@@ -119,23 +119,23 @@ final class Game
     /**
      * What the files of the world say: the version, where the world begins, which worlds there are and how far they reach.
      *
-     * @return array{modern: bool, spawn: array{pos: list<int>, world: string}|null, version: int, worlds: list<string>, border: array{x: float, z: float, size: float}|null, fly: bool}
+     * @return array{modern: bool, spawn: array{pos: list<int>, world: string}|null, version: int, name: string|null, worlds: list<string>, border: array{x: float, z: float, size: float}|null, fly: bool}
      */
     public function start(Server $server): array
     {
         // A world that is being made has no file yet: that counts for a moment only, or an old server would be taken for a new one.
         $long = fn (array $start): int => $start['version'] === self::UNKNOWN && ! $this->bedrock() ? 15 : 600;
 
-        return Cache::remember("players:$server->uuid:start", $long, function () use ($server): array {
+        return Cache::remember("players:$server->uuid:begin", $long, function () use ($server): array {
             // Not known: taken for a new one. What an older server does not know, it refuses in words.
-            $none = ['modern' => true, 'spawn' => null, 'version' => self::UNKNOWN, 'worlds' => [], 'border' => null, 'fly' => false];
+            $none = ['modern' => true, 'spawn' => null, 'version' => self::UNKNOWN, 'name' => null, 'worlds' => [], 'border' => null, 'fly' => false];
             if ($this->bedrock()) {
                 return ['worlds' => self::WORLDS] + $none;
             }
             $files = new Files($server);
             try {
                 $file = $files->read($this->world().'/level.dat', 4_000_000);
-                $data = $file === null ? null : Nbt::read($file, ['Data' => ['DataVersion' => true, 'SpawnX' => true, 'SpawnY' => true, 'SpawnZ' => true, 'spawn' => ['pos' => true, 'dimension' => true],
+                $data = $file === null ? null : Nbt::read($file, ['Data' => ['DataVersion' => true, 'Version' => ['Name' => true], 'SpawnX' => true, 'SpawnY' => true, 'SpawnZ' => true, 'spawn' => ['pos' => true, 'dimension' => true],
                     'BorderCenterX' => true, 'BorderCenterZ' => true, 'BorderSize' => true, 'WorldGenSettings' => ['dimensions' => ['*' => ['type' => true]]]]])['Data'] ?? null;
             } catch (RuntimeException) {
                 return $none;
@@ -143,11 +143,19 @@ final class Game
             if (! is_array($data)) {
                 return $none;
             }
-            $start = self::startOf($data) + ['version' => is_int($data['DataVersion'] ?? null) ? $data['DataVersion'] : 0, 'border' => self::border($data)] + $none;
+            $start = self::startOf($data) + ['version' => is_int($data['DataVersion'] ?? null) ? $data['DataVersion'] : 0, 'name' => self::name($data), 'border' => self::border($data)] + $none;
             $worlds = new Worlds($files, $this->world(), $this->plugins);
 
             return ['worlds' => $worlds->all($data, $start['version']), 'border' => $start['border'] ?? $worlds->border(), 'fly' => $this->plugins && $worlds->flies()] + $start;
         });
+    }
+
+    /** What people call the version: "1.21.4". Before 1.9 a world did not say it; those are taken for the last one before. */
+    public static function name(array $data): ?string
+    {
+        $name = $data['Version']['Name'] ?? null;
+
+        return is_string($name) ? $name : (isset($data['DataVersion']) ? null : '1.8.9');
     }
 
     /**

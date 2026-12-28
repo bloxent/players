@@ -2,11 +2,15 @@ import { Button, Card, Dialog, TextArea, toast } from '@pterodactyl/sdk';
 import { useId, useState } from 'react';
 import { useUuid, why } from './api';
 import { forgetNote, useRecord, writeNote } from './other';
+import { Thing } from './game/Thing';
 import { exactly } from './when';
 import { mark } from './mark';
 import { useWords } from './words';
 
 const known = ['kick', 'ban', 'unban', 'allow', 'disallow', 'op', 'deop', 'message', 'note', 'mode', 'to', 'spawn', 'heal', 'feed', 'give', 'clear', 'place', 'damage', 'starve', 'kill', 'xp', 'protect_on', 'protect_off', 'fly_on', 'fly_off', 'take', 'amount', 'put', 'move', 'effect', 'cure', 'grant', 'revoke', 'ban-ip', 'wipe', 'unwipe', 'unkeep'];
+
+/** These name a thing first. */
+const things = ['give', 'take', 'amount', 'put', 'move'];
 
 const FIRST = 8;
 
@@ -37,6 +41,7 @@ export default function Record({ who, name, id }: { who: string; name: string; i
     const said = (one: { action: string; text: string }) => {
         const [, world, spot] = (one.action === 'place' && /^(\S*:\S+) (-?[\d.]+ -?[\d.]+ -?[\d.]+)$/.exec(one.text)) || [];
         const known = world?.replace(/^minecraft:(?:the_)?/, '');
+        if (things.includes(one.action) && /^[a-z0-9_.:/-]+(?: \d+)?$/.test(one.text)) return <><Thing thing={{ id: one.text.split(' ')[0] }} /><bdi>{one.text}</bdi></>;
         return spot ? <><bdi>{['overworld', 'nether', 'end'].includes(known) ? t(known) : world}</bdi> <span dir='ltr'>{spot}</span></> : <bdi>{one.text}</bdi>;
     };
 

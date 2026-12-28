@@ -124,7 +124,7 @@ try {
         return false;
     };
     $fresh = function () use ($server): void {
-        foreach (['people', 'game', 'online', 'start'] as $what) {
+        foreach (['people', 'game', 'online', 'begin', 'eula'] as $what) {
             Cache::forget("players:$server->uuid:$what");
         }
         Cache::forget("resources:$server->uuid");
@@ -156,8 +156,13 @@ try {
     $files->putContent('/server.properties', "#keep me\nserver-port=1\nonline-mode=false\nwhite-list=false\nop-permission-level=3\nlevel-name=world\n");
     $fresh();
 
+    // The game's pictures: only for whoever may see the page, and only the version this server runs.
+    $of = ['version' => '1.12.2', 'format' => Players\Pictures\Jar::FORMAT];
+    $is('pictures of another version', [401, 404, 403, 404, 422, 422], [$ask(null, 'GET', '/pictures/pack', $of), $ask($stranger, 'GET', '/pictures/pack', $of), $ask($none, 'GET', '/pictures/pack', $of), $ask($viewer, 'GET', '/pictures/pack', $of),
+        $ask($viewer, 'GET', '/pictures/pack', ['version' => '../../../.env', 'format' => 1]), $ask($viewer, 'GET', '/pictures/skin', ['skin' => '../../x'])]);
+
     // Rights.
-    foreach (['' => [], '/here' => [], '/person' => ['who' => 'Alma'], '/history' => [], '/faces' => ['ids' => [$alma]]] as $path => $with) {
+    foreach (['' => [], '/here' => [], '/person' => ['who' => 'Alma'], '/history' => [], '/faces' => ['ids' => [$alma]], '/pictures' => [], '/pictures/skin' => ['who' => $alma]] as $path => $with) {
         $is("nobody $path", 401, $ask(null, 'GET', $path, $with));
         $is("stranger $path", 404, $ask($stranger, 'GET', $path, $with));
         $is("without $path", 403, $ask($none, 'GET', $path, $with));
@@ -181,7 +186,8 @@ try {
     // The panel fills it when its console starts.
     $app->make(Illuminate\Contracts\Console\Kernel::class)->call('schedule:list');
     $jobs = array_values(array_filter($app->make(Illuminate\Console\Scheduling\Schedule::class)->events(), fn ($job): bool => str_starts_with((string) $job->description, 'players:')));
-    $is('one job', ['players:lift'], array_column($jobs, 'description'));
+    $is('two jobs', ['players:lift', 'players:pictures'], array_column($jobs, 'description'));
+    $is('the second only once a day, and only where pictures are kept', ['23 4 * * *', is_dir(Players\Pictures\Store::folder())], [$jobs[1]->expression, $jobs[1]->filtersPass($app)]);
     $is('every minute, inside the scheduler', ['* * * * *', false], [$jobs[0]->expression, $jobs[0]->runInBackground]);
     DB::beginTransaction();
     DB::table('plrs_bans')->delete();

@@ -1,5 +1,6 @@
 import { http, httpErrorToHuman, queryClient, useCurrentServerRequired, usePanelLocation, usePanelNavigate } from '@pterodactyl/sdk';
 import { useEffect } from 'react';
+import type { Look } from './game/pack.ts';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 export type Action = 'message' | 'kick' | 'ban' | 'unban' | 'allow' | 'disallow' | 'whitelist' | 'op' | 'deop' | 'mode' | 'to' | 'spawn' | 'heal' | 'feed' | 'give' | 'clear'
@@ -64,6 +65,8 @@ export interface Item {
     count: number;
     called?: string;
     damage?: number;
+    /** What of it changes how it looks. */
+    look?: Look;
     enchantments?: { id: string; name: string | null; level: number }[];
     inside?: Item[];
     slot?: number;

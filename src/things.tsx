@@ -1,7 +1,8 @@
 import type { CSSProperties, ReactNode } from 'react';
 
 /**
- * Our own signs for things: one drawing for each kind, in the colour of its material. The pictures of the game belong to its maker and are not used.
+ * Our own signs for things: one drawing for each kind, in the colour of its material. They stand where the game's own pictures cannot be had:
+ * for things of mods, while Mojang does not answer, and where the owner of the panel switched the pictures off (src/game).
  * --m is the colour, --d a darker one, --l a lighter one, --w the wood of handles.
  */
 const wood = <rect x='14.4' y='9' width='3.2' height='21' rx='1.6' fill='var(--w)' />;
@@ -148,9 +149,9 @@ export function signOf(id: string): { sign: Sign; colour: string; spots?: string
     return { sign, colour };
 }
 
-export function Thing({ id, size }: { id: string; size?: number }) {
+export function Sign({ id }: { id: string }) {
     const { sign, colour, spots } = signOf(id);
-    const style = { '--m': colour, '--d': `color-mix(in oklab, ${colour} 78%, black)`, '--l': `color-mix(in oklab, ${colour} 72%, white)`, '--w': '#9a7046', '--o': spots, ...(size ? { width: size, height: size } : {}) } as CSSProperties;
+    const style = { '--m': colour, '--d': `color-mix(in oklab, ${colour} 78%, black)`, '--l': `color-mix(in oklab, ${colour} 72%, white)`, '--w': '#9a7046', '--o': spots } as CSSProperties;
     return (
         <svg className='plrs-thing' viewBox='0 0 32 32' style={style} data-sign={sign} aria-hidden focusable='false'>
             {signs[sign]}

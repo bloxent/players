@@ -26,7 +26,7 @@ $app = require '/app/bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 // The files next to this test, not what the panel has installed.
 spl_autoload_register(function (string $class): void {
-    is_file($file = dirname(__DIR__).'/php/'.basename(str_replace('\\', '/', $class)).'.php') && str_starts_with($class, 'Players\\') && require $file;
+    is_file($file = dirname(__DIR__).'/php/'.strtr(substr($class, 8), '\\', '/').'.php') && str_starts_with($class, 'Players\\') && require $file;
 }, prepend: true);
 
 /** A small Minecraft 1.21.4: it knows one person, their things, and the few commands that are sent here. */
@@ -234,7 +234,7 @@ $new()->meanwhile = function (Pretended $game): void {
 $is('late after the command: nobody knows', [null, 'slow'], $short($hand('take', 1, $mark(1))));
 
 $game = (fn (): Game => new Game('java', [], null))->bindTo(null, Game::class)();
-cache()->put("players:$server->uuid:start", ['modern' => true, 'spawn' => null, 'version' => 4189, 'worlds' => [], 'border' => null, 'fly' => false], 60);
+cache()->put("players:$server->uuid:begin", ['modern' => true, 'spawn' => null, 'version' => 4189, 'worlds' => [], 'border' => null, 'fly' => false], 60);
 $online = fn (string ...$names): bool => cache()->put("players:$server->uuid:online", ['source' => 'console', 'count' => count($names), 'max' => 20, 'whole' => true, 'people' => array_map(fn (string $name): array => ['name' => $name, 'id' => null], $names)], 60);
 $look = fn (string $name = 'Ada_1', bool $fresh = false, bool $items = true): mixed => $tried(fn () => Live::of($server, $game, $name, $items, $fresh));
 $calm = function () use ($server): void {
@@ -338,7 +338,7 @@ $new('late');
 $is('nobody is taken for the mark', ['slow', 'slow', 'slow'], [$look('Silent', true), $look('Turn', true), $look('Ada_1', true)]);
 $is('and the mark names no person', 1, count(array_filter($console->got, fn (string $one): bool => str_starts_with($one, 'data get entity ') && str_ends_with($one, ' Health'))));
 $calm();
-cache()->forget("players:$server->uuid:start");
+cache()->forget("players:$server->uuid:begin");
 cache()->forget("players:$server->uuid:online");
 $calm();
 
