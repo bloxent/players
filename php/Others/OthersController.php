@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Players\Names;
+use Players\PlayersController;
 use Players\Refused;
 use Players\Rights;
 use Pterodactyl\Exceptions\Http\Connection\DaemonConnectionException;
@@ -32,6 +33,7 @@ final class OthersController
             if (($profile['id'] ?? '') === 'factorio' && Extensions::isAvailable('factorio') && $user->can('ext.factorio.view', $server)) {
                 $view['page'] = 'factorio';
             }
+            $request->boolean('quick') || $view += PlayersController::figures($user, $server);
             $answer = new JsonResponse($view);
             $request->boolean('quick') || $games->noted($view);
 

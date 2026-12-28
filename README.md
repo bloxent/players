@@ -17,6 +17,14 @@ A page **Players** in the menu of each server of a supported game. Other servers
 - **Doing something**: message, kick, ban and unban with a reason, whitelist, operators, game mode, heal, damage, feed, make hungry, kill, give and take experience, give things, empty the inventory.
 - **A teleport**: to a place in any world the server has, to somebody, back to where they last died, or to the spawn.
 - **An inventory viewer and editor**: the pack, the hot bar, what they wear, the off hand and the ender chest. Take a thing away, change its number, or put something into an empty place.
+- **Moving things**: drag a thing to another place with the mouse, or press it and choose "Move". Two things swap places.
+- **Effects**: which ones somebody has, how strong and for how long. Give any effect of their version, take one away or all.
+- **Advancements**: what somebody reached and when. Give one, take one back, or all.
+- **The map around somebody**, with the extension [Worlds](https://github.com/byteprinthq/worlds), and **their skin** as a figure to turn.
+- **Banned addresses**: a list of its own with its own right, also with an end.
+- **Begin anew**: wipe what one person has in the world. A copy is kept and can be brought back.
+- **Who came how often**: visits, days and time of each person in the last days.
+- **How many are on**, above the console and in the list of your servers.
 - **Statistics**: time played, people killed, deaths, and four lists with search: ways gone, blocks broken, things used, creatures killed.
 - **Comings and goings**: a day at a glance, with a line for each person.
 
@@ -49,6 +57,48 @@ Point at a place, or go there with the arrow keys, to read what lies in it. Clic
 ![The inventory of Benno as a grid, with the details of a sword](art/inventory.webp)
 
 ![Dialog to take away a thing or change its number](art/item.webp)
+
+### Move things
+
+Drag a thing with the mouse. On a touch screen press it, choose "Move" and press the new place.
+
+![A sword on its way to another place in the inventory](art/move.webp)
+
+### Give an effect
+
+Choose the effect, its strength and how long it lasts.
+
+![Dialog to give Benno an effect](art/effect.webp)
+
+### See and change advancements
+
+Everything the game has, by its groups, with the day it was reached.
+
+![The advancements of Benno](art/advancements.webp)
+
+### See the world around somebody
+
+Needs the extension Worlds, which reads and draws the world.
+
+![A map with the place of Benno and where they last died](art/map.webp)
+
+### Turn the skin
+
+Of everybody with a real account. The skin in this picture is our own drawing.
+
+![The skin of a person as a figure](art/skin.webp)
+
+### Ban an address
+
+![The list of banned addresses](art/addresses.webp)
+
+### See who came how often
+
+![People with their visits, days and time](art/often.webp)
+
+### See who is on above the console
+
+![The console of a server with the number of people on it](art/console.webp)
 
 ### Give and take experience
 
@@ -144,6 +194,11 @@ The table is about Java. What Bedrock can do stands under [Limits](#limits).
 | Cannot be hurt | all | resistance at its highest level |
 | Experience | all; points can only be taken from 1.13 | `xp` |
 | Take away, change the number, put in | all | `item replace`, before 1.17 `replaceitem` |
+| Move a thing, swap two | 1.17 | `item replace … from` |
+| Effects | giving and taking: all; seeing them: 1.13 | `effect` |
+| Advancements | 1.12 | `advancement`; for somebody who is not on, their file |
+| Ban an address | all | `ban-ip`; with the server off, its file |
+| Wipe the data of one person | all | their files, only while they are not on |
 
 Good to know:
 
@@ -152,7 +207,11 @@ Good to know:
 - **Before a thing is taken or changed, the server is asked what lies there now**, and the command itself looks once more. When somebody moved it meanwhile, nothing is taken and the page says so. Before 1.13 the command cannot look by itself, so a blink of time is left between the look and the change.
 - **A late answer is never called done.** When the server does not say in time whether it worked, the page and the log say that nobody knows.
 - Where the state of this moment cannot be read, "Cannot be hurt" and "May fly" are two buttons, on and off, because a switch would show what the server saved last.
-- For somebody who is not on, what a command cannot do is shown switched off, with the reason. This extension never writes the saved file of a person.
+- For somebody who is not on, what a command cannot do is shown switched off, with the reason. The saved file of a person is never changed; "Begin anew" moves it into a copy.
+- **Moving swaps**: two things change places, also when they are of the same kind. Piles are not put together. What lies in both places is asked first. For the swap the server needs one free place for a moment; without one the page says so.
+- **A weaker effect does not replace a stronger one.** That is the game's own rule, and the page then says so.
+- **"Begin anew"** takes the inventory, place and condition, the statistics and the advancements, each only if you choose it. The copy lies on the server in `.byp-players` until somebody deletes it.
+- **An address can belong to many people**, a family or a school. The page never shows the address of a person who plays: "Ban address" lets the server find it. It appears only in the list of banned addresses, and in the panel's activity log without its last part.
 - Every sign of a thing is our own drawing and shows its kind and material. Things from mods it does not know get a neutral sign; the name is always there to read.
 
 ## Other games
@@ -223,7 +282,7 @@ you do not like a version. You bring it into the panel once.
 
 ## With Plans
 
-With the extension [Plans](https://github.com/byteprinthq/plans) the owner of the panel decides per game and egg where Players is open and what people may do there: send messages, kick, ban, use the whitelist, make operators, change the game mode, teleport, heal and feed, harm, change experience, make somebody impossible to hurt, give items, change single places of the inventory, empty inventories, save the worlds. This comes on top of the rights below. Bans and lists stay as they are, and timed bans still end. The console of the panel is not touched by this. `tests/plans.php` tries this with a stand-in.
+With the extension [Plans](https://github.com/byteprinthq/plans) the owner of the panel decides per game and egg where Players is open and what people may do there: send messages, kick, ban, use the whitelist, make operators, change the game mode, teleport, heal and feed, harm, change experience, make somebody impossible to hurt, give items, change single places of the inventory, empty inventories, save the worlds, give effects, change advancements, ban addresses, wipe data. This comes on top of the rights below. Bans and lists stay as they are, and timed bans still end. The console of the panel is not touched by this. `tests/plans.php` tries this with a stand-in.
 
 ## Settings
 
@@ -234,18 +293,21 @@ Admin, Extensions, Players:
 | Ask Mojang | on | Faces, and the id that belongs to a name while a server is off. Off: only drawn faces, and somebody the server has never seen cannot be added while it is off, unless the server runs with `online-mode=false` |
 | Ask the console who is on | on | Sends `list` when the server list gives no names: at most every 25 seconds, only while somebody has the page open. It is visible in the console. Off: the log is read instead |
 | Ask how somebody is now | on | Asks a Minecraft Java server for health, food, place and things of the person whose page is open. It is visible in the console. It is asked once for everybody who looks, only about people who are on, and at most 60 times a minute for a server. Off: only the saved file is read |
+| Show how many are on in other pages | on | Above the console and in the list of servers. It asks the server list once a minute while such a page is open, for all servers of the page together, and never writes into a console. Off: only on the Players page |
 | Also ask for the panel's own rights | on | See below |
 
 ## Rights
 
-The owner of a server and administrators may do everything. For subusers there are four rights:
+The owner of a server and administrators may do everything. For subusers there are six rights:
 
 | Right | Allows | Needs as well |
 |---|---|---|
 | `ext.players.view` | see everybody, their place, condition, statistics and visits | read file contents |
 | `ext.players.inventory` | see what somebody carries; give, take away, change, put in and empty | for all but seeing: the console |
-| `ext.players.moderate` | message, kick, ban, whitelist, teleport, game mode, heal, damage, feed, make hungry, kill, experience, cannot be hurt, fly, save the worlds | the console; while the server is off: change files |
+| `ext.players.moderate` | message, kick, ban, whitelist, teleport, game mode, heal, damage, feed, make hungry, kill, experience, cannot be hurt, fly, effects, advancements, save the worlds | the console; while the server is off, and for the advancements of somebody who is not on: change files |
 | `ext.players.operator` | make operators and take it back | the console; while the server is off: change files |
+| `ext.players.addresses` | see, add and lift bans of addresses | for all but seeing: the console; while the server is off: change files |
+| `ext.players.wipe` | wipe the data of one person, bring it back, delete the copy | delete files |
 
 The last column only counts while "Also ask for the panel's own rights" is on. Switch it off if helpers should be able to moderate without getting the whole console.
 
@@ -260,12 +322,21 @@ With "Ask Mojang" on, the panel (never the browser) asks Mojang's own servers:
 | `sessionserver.mojang.com`, `textures.minecraft.net` | somebody with a real account is on the page | the id of that account |
 | `api.minecraftservices.com` | somebody new is added while a server is off | the name |
 
-Faces are kept for a week, ids for a day. All servers of the panel together ask at most 60 times a minute. Nothing else leaves the panel. Addresses of people (IP) in the logs are neither shown nor kept.
+Faces are kept for a week, skins for a day, ids for a day. All servers of the panel together ask at most 60 times a minute. Nothing else leaves the panel. Addresses of people (IP) in the logs are neither shown nor kept; only addresses that are banned are shown, to those with the right for it.
 
 To see who is on, the panel also connects to the server's own address and port, as set by the administrator.
 
+## With Worlds and Insights
+
+Nothing here needs another extension. What is not installed, or may not be seen, is simply not shown.
+
+- [Worlds](https://github.com/byteprinthq/worlds) 1.1 or newer: the map around somebody. It shows what Worlds read last and says when; Worlds reads a world when somebody asks it to. There is no map of the Nether, because from above there is only its roof.
+- [Insights](https://github.com/byteprinthq/insights) 1.1 or newer: the numbers of players over time on the Players page, and a link to the busiest days and hours of the week.
+- [Roost](https://github.com/byteprinthq/roost) 2.5 or newer shows the number of people on its own server cards, so Players leaves that place to it.
+
 ## Limits
 
+- Only addresses of the kind 203.0.113.7 can be banned here. The game's own command does not take the newer kind (IPv6).
 - When the state of this moment cannot be read (Minecraft before 1.13, or the setting is off), health, place and things come from the file the server saves now and then and when somebody leaves. They can be some minutes old then.
 - The inventory of somebody who is not on can be seen, not changed.
 - Statistics are only as new as the server's last save. "Save now" makes it save.

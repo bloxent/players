@@ -1,6 +1,7 @@
 import { Button, Card, CopyOnClick, Switch } from '@pterodactyl/sdk';
 import { useId, type ReactNode } from 'react';
 import type { Action, Body, Card as About, Spot } from './api';
+import Around from './Around';
 import { useDo, Where, type Question } from './Ask';
 import { exactly } from './when';
 import { useWords } from './words';
@@ -167,6 +168,7 @@ export function Places({ about, body, why, ask }: Props) {
             <h2 className='plrs-part-title'>{t('places')}</h2>
             <div className='plrs-standing'>
                 {body.place && one(t('place'), body.place, 'place')}
+                {body.place && about.desk.maps && <Around body={body} name={about.person.name ?? t('nameless')} />}
                 {body.died && one(t('died'), body.died, 'died')}
                 {body.first ? (
                     <div>

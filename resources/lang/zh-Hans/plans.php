@@ -18,5 +18,9 @@ return [
     'actions.protect' => '保护和飞行',
     'actions.items' => '更改物品栏中的单个物品',
     'actions.save' => '立即保存世界',
+    'actions.effects' => '给予和移除效果',
+    'actions.advancements' => '授予和撤销进度',
+    'actions.addresses' => '封禁地址',
+    'actions.wipe' => '清除某人的数据',
     'closing.stays' => '所有人保持原样：封禁、白名单和管理员不会改变。限时封禁仍按时结束。',
 ];

@@ -18,5 +18,9 @@ return [
     'actions.protect' => 'Protección y vuelo',
     'actions.items' => 'Cambiar objetos sueltos de un inventario',
     'actions.save' => 'Guardar los mundos ahora',
+    'actions.effects' => 'Dar y quitar efectos',
+    'actions.advancements' => 'Dar y quitar avances',
+    'actions.addresses' => 'Banear direcciones',
+    'actions.wipe' => 'Borrar los datos de una persona',
     'closing.stays' => 'Todos siguen apuntados como están: los baneos, la lista blanca y los operadores no cambian. Los baneos temporales terminan a su hora.',
 ];

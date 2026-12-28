@@ -18,5 +18,9 @@ return [
     'actions.protect' => 'Schutz und Fliegen',
     'actions.items' => 'Einzelne Dinge im Inventar ändern',
     'actions.save' => 'Welten jetzt speichern',
+    'actions.effects' => 'Effekte geben und wegnehmen',
+    'actions.advancements' => 'Fortschritte geben und wegnehmen',
+    'actions.addresses' => 'Adressen bannen',
+    'actions.wipe' => 'Daten einer Person löschen',
     'closing.stays' => 'Alle bleiben so eingetragen, wie sie sind: Sperren, Whitelist und Operatoren werden nicht geändert. Befristete Sperren enden weiter pünktlich.',
 ];

@@ -53,6 +53,7 @@ final class Body
             'level' => is_int($tags['XpLevel'] ?? null) ? $tags['XpLevel'] : null,
             'bar' => is_float($tags['XpP'] ?? null) ? max(0, min(1, round($tags['XpP'], 3))) : null,
             'safe' => self::safe($tags),
+            'effects' => Effects::on($tags),
             'flies' => isset($tags['abilities']['mayfly']) ? $tags['abilities']['mayfly'] === 1 : null,
             'mode' => is_int($mode) ? (Commands::MODES[$mode] ?? null) : null,
             'place' => self::place($tags['Dimension'] ?? 0, $tags['Pos'] ?? null),

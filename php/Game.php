@@ -11,6 +11,9 @@ use RuntimeException;
 /** Which game a server runs and where it keeps its people. */
 final class Game
 {
+    /** The version nobody could read: newer than any. */
+    private const int UNKNOWN = 99_999;
+
     /** So much of server.properties is read, and written, at most. */
     public const int MOST = 1_000_000;
 
@@ -120,9 +123,12 @@ final class Game
      */
     public function start(Server $server): array
     {
-        return Cache::remember("players:$server->uuid:start", 600, function () use ($server): array {
+        // A world that is being made has no file yet: that counts for a moment only, or an old server would be taken for a new one.
+        $long = fn (array $start): int => $start['version'] === self::UNKNOWN && ! $this->bedrock() ? 15 : 600;
+
+        return Cache::remember("players:$server->uuid:start", $long, function () use ($server): array {
             // Not known: taken for a new one. What an older server does not know, it refuses in words.
-            $none = ['modern' => true, 'spawn' => null, 'version' => 99_999, 'worlds' => [], 'border' => null, 'fly' => false];
+            $none = ['modern' => true, 'spawn' => null, 'version' => self::UNKNOWN, 'worlds' => [], 'border' => null, 'fly' => false];
             if ($this->bedrock()) {
                 return ['worlds' => self::WORLDS] + $none;
             }

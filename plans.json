@@ -42,7 +42,11 @@
         "experience",
         "protect",
         "items",
-        "save"
+        "save",
+        "effects",
+        "advancements",
+        "addresses",
+        "wipe"
       ],
       "default": [
         "message",
@@ -59,7 +63,11 @@
         "experience",
         "protect",
         "items",
-        "save"
+        "save",
+        "effects",
+        "advancements",
+        "addresses",
+        "wipe"
       ]
     }
   }

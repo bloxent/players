@@ -139,7 +139,7 @@ $person = fn (string $name): User => User::query()->forceCreate(['uuid' => (stri
 [$owner, $full, $viewer, $none, $stranger] = [$person('owner'), $person('full'), $person('viewer'), $person('none'), $person('stranger')];
 $base = Egg::query()->where('name', 'Test game')->firstOrFail();
 $server = app(CreatesServers::class)->create(['name' => "Players games $own", 'description' => '', 'owner_id' => $owner->id, 'egg_id' => $base->id, 'image' => '~byteprint-game:1', 'startup' => 'python /game.py', 'environment' => [],
-    'memory' => 128, 'swap' => 0, 'disk' => 100, 'io' => 500, 'cpu' => 50, 'database_limit' => 0, 'allocation_limit' => 1, 'backup_limit' => 0, 'allocation_id' => Allocation::query()->whereNull('server_id')->where('port', '>', 59000)->orderByDesc('id')->value('id')]);
+    'memory' => 128, 'swap' => 0, 'disk' => 100, 'io' => 500, 'cpu' => 50, 'database_limit' => 0, 'allocation_limit' => 1, 'backup_limit' => 0, 'allocation_id' => Allocation::query()->whereNull('server_id')->orderByDesc('id')->value('id')]);
 $settings = Extensions::settings('players');
 $before = ['mojang' => $settings->get('mojang'), 'console' => $settings->get('console'), 'strict' => $settings->get('strict'), 'profiles' => $settings->get('profiles')];
 $settings->setMany(['strict' => true, 'profiles' => '']);

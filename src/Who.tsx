@@ -2,11 +2,16 @@ import { Alert, Button, Card, CopyOnClick, PanelLink, Switch } from '@pterodacty
 import { ArrowLeft } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { keyOf, remember, useCard, useFaces, useNow, usePlace, type Action, type Body, type Card as About } from './api';
+import { AskAddress } from './Addresses';
+import Advances from './Advances';
 import { Ask, useDo, type Question } from './Ask';
 import Bag from './Bag';
 import Condition, { Places, Powers, type AskFor } from './Condition';
+import Effects from './Effects';
 import { Face } from './Face';
+import Kept from './Kept';
 import Record from './Record';
+import Skin from './Skin';
 import Statistics from './Statistics';
 import { Marks, Problem, Waiting } from './Page';
 import { clock, exactly, length, secondsOf, shortDay, when, written } from './when';
@@ -20,7 +25,7 @@ export default function Who({ who }: { who: string }) {
         <>
             <PanelLink className='plrs-back' destination={to({ ...place, who: undefined })}>
                 <ArrowLeft className='plrs-turn' aria-hidden />
-                {place.tab === 'history' ? t('history') : t('people')}
+                {place.tab === 'history' ? t('history') : place.tab === 'addresses' ? t('addresses') : t('people')}
             </PanelLink>
             {isPending ? <Waiting /> : !data ? <Problem error={error} again={() => void refetch()} /> : <Everything who={who} about={data} />}
         </>
@@ -86,12 +91,14 @@ function Everything({ who, about }: { who: string; about: About }) {
             <div className='plrs-columns'>
                 <div className='plrs-stack'>
                     {body && <Condition about={about} body={body} why={why} ask={ask} />}
+                    {(body || person.online) && <Effects about={about} body={game === 'java' ? body : null} why={why} />}
                     {body && (body.worn !== undefined ? <Bag about={about} body={body} why={why} /> : <p className='plrs-quiet'>{t('no_items')}</p>)}
                     {!body && game !== 'bedrock' && !about.unreadable && <Part title={t('carries')} name='nothing'><p className='plrs-quiet'>{t('no_file')}</p></Part>}
                     {/* A Bedrock server tells nothing about somebody, so there are two buttons instead of a switch whose state nobody knows. */}
                     {!body && game === 'bedrock' && <Powers about={about} body={nobody} why={why} ask={ask} sure={false} asking={asking} />}
                 </div>
                 <div className='plrs-stack'>
+                    <Skin about={about} who={who} />
                     {body && <Powers about={about} body={body} why={why} ask={ask} sure={sure} asking={asking} />}
                     {body && <Places about={about} body={body} why={why} ask={ask} />}
                     <Standing about={about} ask={ask} />
@@ -111,6 +118,8 @@ function Everything({ who, about }: { who: string; about: About }) {
                 </div>
             </div>
             {statistics && <Statistics numbers={statistics}>{person.online && <Save about={about} />}</Statistics>}
+            <Advances about={about} who={who} />
+            <Kept about={about} who={who} />
             {person.name && <Record who={`n:${person.name.toLowerCase()}`} name={person.name} />}
             {question && <Ask question={question} onClose={() => setQuestion(null)} />}
         </div>
@@ -194,7 +203,8 @@ function Blind({ about, off, ask }: { about: About; off: boolean; ask: AskFor })
 
 const groupOf: { [action in Action]?: string } = {
     unban: 'ban', allow: 'whitelist', disallow: 'whitelist', op: 'operator', deop: 'operator', mode: 'gamemode', to: 'teleport', spawn: 'teleport', place: 'teleport', heal: 'care', feed: 'care',
-    damage: 'harm', starve: 'harm', kill: 'harm', xp: 'experience', fly: 'protect', take: 'items', amount: 'items', put: 'items',
+    damage: 'harm', starve: 'harm', kill: 'harm', xp: 'experience', fly: 'protect', take: 'items', amount: 'items', put: 'items', move: 'items',
+    effect: 'effects', cure: 'effects', grant: 'advancements', revoke: 'advancements', 'ban-ip': 'addresses', 'pardon-ip': 'addresses', unwipe: 'wipe', unkeep: 'wipe',
 };
 
 /** What the plan of this server does not have, so that nobody looks for it in vain. */
@@ -229,6 +239,7 @@ function Standing({ about, ask }: { about: About; ask: AskFor }) {
     const operator = can.operator && ready && !busy && (game === 'java' || (state === 'running' ? person.online : person.xuid !== null));
     const { ban } = person;
     const rank = person.op !== null && game === 'java' ? t(`level_${Math.max(1, person.op)}`) : null;
+    const [asks, setAsks] = useState(false);
     // Whoever may change nothing only reads what is so.
     const has = (action: Action) => can.actions.includes(action);
     if (!has('allow') && !has('op') && !has('ban') && !ban && !person.allowed && person.op === null) return null;
@@ -266,7 +277,17 @@ function Standing({ about, ask }: { about: About; ask: AskFor }) {
                         )}
                     </div>
                 )}
+                {game === 'java' && has('ban-ip') && person.online && state === 'running' && (
+                    <div className='plrs-ban'>
+                        <div>
+                            <p className='plrs-label'>{t('ip')}</p>
+                            <p className='plrs-quiet'>{t('ip_person')}</p>
+                        </div>
+                        <Button.Danger isSecondary disabled={busy || name === ''} onClick={() => setAsks(true)}>{t('do_ban_ip')}</Button.Danger>
+                    </div>
+                )}
             </div>
+            {asks && <AskAddress name={name} off={false} onClose={() => setAsks(false)} />}
         </Part>
     );
 }

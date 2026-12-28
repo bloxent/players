@@ -25,6 +25,8 @@ final class PlayersProvider extends ExtensionProvider
             'inventory' => (string) trans('ext-players::settings.right_inventory'),
             'moderate' => (string) trans('ext-players::settings.right_moderate'),
             'operator' => (string) trans('ext-players::settings.right_operator'),
+            'addresses' => (string) trans('ext-players::settings.right_addresses'),
+            'wipe' => (string) trans('ext-players::settings.right_wipe'),
         ]);
         // Only for our own addresses: routes nobody asks for make every page of the panel slower.
         if (OwnRoutes::needed($this->id())) {

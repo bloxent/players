@@ -6,7 +6,7 @@ import { exactly } from './when';
 import { mark } from './mark';
 import { useWords } from './words';
 
-const known = ['kick', 'ban', 'unban', 'allow', 'disallow', 'op', 'deop', 'message', 'note', 'mode', 'to', 'spawn', 'heal', 'feed', 'give', 'clear', 'place', 'damage', 'starve', 'kill', 'xp', 'protect_on', 'protect_off', 'fly_on', 'fly_off', 'take', 'amount', 'put'];
+const known = ['kick', 'ban', 'unban', 'allow', 'disallow', 'op', 'deop', 'message', 'note', 'mode', 'to', 'spawn', 'heal', 'feed', 'give', 'clear', 'place', 'damage', 'starve', 'kill', 'xp', 'protect_on', 'protect_off', 'fly_on', 'fly_off', 'take', 'amount', 'put', 'move', 'effect', 'cure', 'grant', 'revoke', 'ban-ip', 'wipe', 'unwipe', 'unkeep'];
 
 const FIRST = 8;
 

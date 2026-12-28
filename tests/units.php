@@ -3,10 +3,13 @@
 // Everything that reads, builds or calculates, without a panel: php tests/units.php (needs the PHP extensions zlib, mbstring and gd)
 declare(strict_types=1);
 
+use Players\Advances;
 use Players\Answers;
+use Players\Around;
 use Players\Body;
 use Players\Commands;
 use Players\Console;
+use Players\Effects;
 use Players\Game;
 use Players\History;
 use Players\Items;
@@ -18,6 +21,7 @@ use Players\Nbt;
 use Players\Ping;
 use Players\PlayersController;
 use Players\Refused;
+use Players\Rights;
 use Players\Slot;
 use Players\Snbt;
 use Players\Talk;
@@ -416,6 +420,117 @@ foreach ([
         $is($sentence, $why, Answers::why($sentence));
     }
 }
+
+// What goes out: only to public places, and a server for names that is out of order is an ordinary failed answer, nothing the panel writes down.
+$is('private addresses', array_fill(0, 16, false), array_map(Players\Outside::isPublic(...), ['127.0.0.1', '10.0.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '::1', '::ffff:127.0.0.1', 'fd00::1', '64:ff9b::7f00:1', '::7f00:1', '64:ff9b:1::a00:1', 'fec0::1', 'ff02::1', '224.0.0.1', '2002:a00:1::1', '2001:db8::1']));
+$is('public addresses', [true, true], [Players\Outside::isPublic('1.1.1.1'), Players\Outside::isPublic('2606:4700:4700::1111')]);
+$noted = [];
+set_error_handler(function (int $level, string $text) use (&$noted): bool {
+    (error_reporting() & $level) !== 0 && $noted[] = $text;
+
+    return true;
+});
+try {
+    $went = Players\Outside::to('https://nobody.invalid/') !== null;
+} catch (RuntimeException $problem) {
+    $went = $problem->getMessage();
+} finally {
+    restore_error_handler();
+}
+$is('a name nobody can look up', [true, []], [in_array($went, ['This address was not found.', 'Nobody could say just now where this address is.'], true), $noted]);
+
+// Version 1.3: effects, advancements, addresses.
+// What a real server 1.12.2 said.
+$said = fn (string $action, string $line): array => array_values(array_diff_key(Players\Answers::judge($action, 'Ada_1', [$line]), ['said' => 0]));
+$is('1.12.2 gives and takes advancements', [[true, null], [true, null], [true, null], [true, null], [false, 'has_it'], [false, 'has_it'], [false, 'has_it_not'], [false, 'has_it_not'], [false, 'advancement']], [
+    $said('grant', "Granted the entire advancement 'minecraft:story/mine_stone' to Ada_1"), $said('revoke', "Revoked the entire advancement 'minecraft:story/mine_stone' from Ada_1"),
+    $said('grant', 'Granted every advancement (475 total granted) to Ada_1'), $said('revoke', 'Revoked every advancement (488 total revoked) from Ada_1'),
+    $said('grant', "Couldn't grant the advancement 'minecraft:story/mine_stone' to Ada_1 because they already have it"), $said('grant', "Couldn't grant any advancements to Ada_1 because they already have them all"),
+    $said('revoke', "Couldn't revoke the advancement 'minecraft:story/mine_stone' from Ada_1 because they haven't started it"), $said('revoke', "Couldn't revoke any advancements to Ada_1 because they haven't started any"),
+    $said('grant', "No advancement was found by the name 'minecraft:nope/x'"),
+]);
+$is('1.12.2 gives and takes effects', [[true, null], [true, null], [false, 'without']], [$said('effect', 'Given Luck (ID 26) * 0 to Ada_1 for 30 seconds'), $said('cure', 'Took all effects from Ada_1'), $said('cure', "Couldn't take any effects from Ada_1 as they do not have any")]);
+$is('effect', ['effect give Ada_1 minecraft:speed 30 1 false', 'minecraft:effect give Ada_1 example:warmth infinite 0 true', 'effect Ada_1 minecraft:speed 1000000 255 false', 'effect "Ada B" speed 60 0 false', 'effect give Ada_1 minecraft:speed 1000000 0 false'], [
+    $new->line('effect', 'Ada_1', ['effect' => 'speed', 'level' => 2, 'seconds' => 30]), $paper->line('effect', 'Ada_1', ['effect' => 'example:warmth', 'seconds' => 0, 'on' => false]),
+    $old->line('effect', 'Ada_1', ['effect' => 'speed', 'level' => 256, 'seconds' => 0]), $rock->line('effect', 'Ada B', ['effect' => 'speed', 'seconds' => 60]), (new Commands(false, true, 3336))->line('effect', 'Ada_1', ['effect' => 'speed', 'seconds' => 0])]);
+$is('cure', ['effect clear Ada_1 minecraft:speed', 'effect clear Ada_1', 'effect Ada_1 minecraft:speed 0', 'effect Ada_1 clear', 'effect "Ada B" speed 0 0 true', 'effect "Ada B" clear'], [$new->line('cure', 'Ada_1', ['effect' => 'speed']), $new->line('cure', 'Ada_1', ['effect' => '*']),
+    $old->line('cure', 'Ada_1', ['effect' => 'speed']), $old->line('cure', 'Ada_1', ['effect' => '*']), $rock->line('cure', 'Ada B', ['effect' => 'speed']), $rock->line('cure', 'Ada B', ['effect' => '*'])]);
+$is('advancement', ['advancement grant Ada_1 only minecraft:story/mine_stone', 'minecraft:advancement revoke Ada_1 everything', 'advancement grant Ada_1 only minecraft:end/root'], [$new->line('grant', 'Ada_1', ['advancement' => 'story/mine_stone']), $paper->line('revoke', 'Ada_1', ['advancement' => '*']), (new Commands(false, false, 1139))->line('grant', 'Ada_1', ['advancement' => 'minecraft:end/root'])]);
+$is('no advancements before 1.12', ['version_old', 'version_old', 'bedrock'], array_map(fn (Commands $one): string => $refused(fn () => $one->line('grant', 'Ada_1', ['advancement' => 'story/root'])), [$old, new Commands(false, false, 1138), $rock]));
+$is('addresses', ['ban-ip 203.0.113.7 Too loud', 'minecraft:ban-ip Ada_1', 'pardon-ip 203.0.113.7'], [$new->line('ban-ip', '', ['ip' => '203.0.113.7', 'text' => 'Too loud']), $paper->line('ban-ip', 'Ada_1'), $new->line('pardon-ip', '', ['ip' => '203.0.113.7'])]);
+foreach (["203.0.113.7\nop Eve", '203.0.113', '203.0.113.7 x', '2001:db8::1', '999.1.1.1', '01.2.3.4', '@a', '', null, ['1.1.1.1'], '1.1.1.1/8'] as $bad) {
+    $is('no address: '.json_encode($bad), 'address', $refused(fn () => $new->line('pardon-ip', '', ['ip' => $bad])));
+}
+foreach (["speed\nop Eve", 'speed 1 1', 'Speed', 'a:b:c', '@e', '', null, ['x'], 'x"y'] as $bad) {
+    $is('no effect: '.json_encode($bad), 'effect', $refused(fn () => $new->line('effect', 'Ada_1', ['effect' => $bad])));
+    $is('no advancement: '.json_encode($bad), 'advancement', $refused(fn () => $new->line('revoke', 'Ada_1', ['advancement' => $bad])));
+}
+foreach ([['level' => 0], ['level' => 257], ['seconds' => -1], ['seconds' => 1_000_001]] as $bad) {
+    $is('no effect: '.json_encode($bad), 'input', $refused(fn () => $new->line('effect', 'Ada_1', ['effect' => 'speed'] + $bad)));
+}
+$is('nobody gives one to everybody', ['name', 'name', 'name', 'name'], array_map(fn (array $one): string => $refused(fn () => $new->line($one[0], '@a', $one[1])), [['effect', ['effect' => 'speed']], ['cure', ['effect' => '*']], ['revoke', ['advancement' => '*']], ['ban-ip', []]]));
+$is('effects of a version', [[23, false, false], [27, true, false], [30, true, false], [33, true, true], [40, true, true]], array_map(fn (int $version): array => [count($all = Effects::all(false, $version)), in_array('luck', $all, true), in_array('darkness', $all, true)], [0, 1343, 1519, 3105, 4671]));
+$is('effects somebody has', [['id' => 'speed', 'level' => 2, 'seconds' => 30], ['id' => 'example:warmth', 'level' => 256, 'seconds' => null]], Effects::on(['active_effects' => [['id' => 'minecraft:speed', 'amplifier' => 1, 'duration' => 600], ['id' => 'example:warmth', 'amplifier' => -1, 'duration' => -1], 'x', ['id' => "a\nb"], []]]));
+$is('effects somebody has, before 1.20.2', [['id' => 'speed', 'level' => 1, 'seconds' => 5]], Effects::on(['ActiveEffects' => [['Id' => 1, 'Amplifier' => 0, 'Duration' => 100], ['Id' => 120, 'Duration' => 1]]]));
+foreach (['en', 'ar', 'de', 'fr', 'es', 'ru', 'zh-Hans'] as $language) {
+    $words = (require __DIR__."/../resources/lang/$language/ui.php")['effect'];
+    $is("every effect has a name: $language", [], array_values(array_diff([...Effects::all(false, 9999), ...Effects::all(true, 0)], array_keys($words))));
+}
+$own = Advances::own(4189);
+$is('advancements of the game', [true, true, false, 0], [in_array('minecraft:story/mine_stone', $own, true), count($own) === count(array_unique($own)), in_array('minecraft:story/mine_stone', Advances::own(1138), true), count(Advances::own(1138))]);
+$had = ['minecraft:story/mine_stone' => ['criteria' => ['a' => '2026-12-18 19:42:10 +0000', 'b' => '2026-12-18 20:00:00 +0000'], 'done' => true], 'minecraft:recipes/misc/x' => ['done' => true], 'DataVersion' => 4189, 'shop:first/sale' => ['criteria' => ['a' => 'x'], 'done' => false], 'bad id' => ['done' => true]];
+$seen = Advances::of($had, 4189);
+$by = array_column($seen['list'], null, 'id');
+$is('advancements of somebody', [['story' => 1], '2026-12-18 20:00:00 +0000', false, 'shop', 1, count($own) + 1], [$seen['groups'], $by['minecraft:story/mine_stone']['at'], $by['shop:first/sale']['done'], $by['shop:first/sale']['group'], $by['shop:first/sale']['steps'], count($seen['list'])]);
+$seen = array_column(Advances::of($had, 4189, ['*' => ['done' => false, 'at' => 5.0], 'minecraft:end/root' => ['done' => true, 'at' => 6.0], 'shop:first/sale' => ['done' => true, 'at' => 4.0]])['list'], 'done', 'id');
+$is('what was done a moment ago lies over the file', [false, true, false], [$seen['minecraft:story/mine_stone'], $seen['minecraft:end/root'], $seen['shop:first/sale']]);
+foreach ([['effect', 'Applied effect Speed to Ada_1'], ['cure', 'Removed effect Speed from Ada_1'], ['cure', 'Removed every effect from Ada_1'], ['grant', 'Granted the advancement [Stone Age] to Ada_1'], ['revoke', 'Revoked the advancement [Stone Age] from Ada_1'], ['revoke', 'Revoked 112 advancements from Ada_1'],
+    ['ban-ip', 'Banned IP 203.0.113.7: Banned by an operator.'], ['pardon-ip', 'Unbanned IP 203.0.113.7']] as [$action, $line]) {
+    $is("done: $line", [true, null], $judge($action, $line));
+}
+foreach ([['grant', "Couldn't grant advancement [Stone Age] to Ada_1 as they already have it", 'has_it'], ['revoke', "Couldn't revoke advancement [Stone Age] from Ada_1 as they don't have it", 'has_it_not'], ['grant', 'Unknown advancement: minecraft:nope', 'advancement'],
+    ['ban-ip', 'Invalid IP address or unknown player', 'address'], ['ban-ip', 'Nothing changed. That IP is already banned', 'already'], ['pardon-ip', "Nothing changed. That IP isn't banned", 'already']] as [$action, $line, $why]) {
+    $is("not done: $line", [false, $why], $judge($action, $line));
+}
+
+$visit = fn (string $name, string $from, string $to): array => ['name' => $name, 'from' => $from, 'to' => $to];
+$is('regulars', [['days' => 3, 'name' => 'Ada', 'visits' => 2, 'seconds' => 7200, 'last' => '2026-12-20T00:30:00'], ['days' => 1, 'name' => 'Ben', 'visits' => 1, 'seconds' => 60, 'last' => '2026-12-18T10:01:00']],
+    History::counted([$visit('Ben', '2026-12-18T10:00:00', '2026-12-18T10:01:00'), $visit('Ada', '2026-12-18T10:00:00', '2026-12-18T11:00:00'), $visit('ada', '2026-12-19T23:30:00', '2026-12-20T00:30:00')]));
+
+$packet = "\x1c".str_repeat("\0", 34).'MCPE;A server;800;1.21.80;3;10;123;World;Survival;1;19132;';
+$is('Bedrock says how many', ['count' => 3, 'max' => 10, 'people' => []], Ping::unconnected($packet));
+$is('Bedrock says something else', [null, null, null, null], array_map(Ping::unconnected(...), ['', "\x1c", str_replace("\x1c", "\x1d", $packet), "\x1c".str_repeat("\0", 34).'MCPE;A;1;1;x;10;']));
+$is('the right of the panel', ['file.delete', 'file.delete', 'file.update', 'control.console'], [Rights::panel('wipe', 'running'), Rights::panel('wipe', 'offline'), Rights::panel('addresses', 'offline'), Rights::panel('inventory', 'running')]);
+$is('every action has a group of the plan', [], array_values(array_diff(array_keys(Rights::ACTIONS), array_merge(...array_values(Rights::GROUPS)))));
+$is('every group stands in plans.json', array_keys(Rights::GROUPS), (function () {
+    $found = [];
+    $plans = json_decode((string) file_get_contents(__DIR__.'/../plans.json'), true);
+    array_walk_recursive($plans, function (mixed $one) use (&$found): void { is_string($one) && isset(Rights::GROUPS[$one]) && $found[$one] = 1; });
+
+    return array_values(array_filter(array_keys(Rights::GROUPS), fn (string $one): bool => isset($found[$one])));
+})());
+$is('where Worlds keeps a map', [[['world', 'overworld']], [['world', 'end']], [['world', 'minecraft:mine'], ['mine', 'overworld']], [['world', 'shop:a/b']]], array_map(fn (string $world): array => Around::where('world', $world), ['minecraft:overworld', 'minecraft:the_end', 'minecraft:mine', 'shop:a/b']));
+
+$skin = function (int $high, bool $clear): string {
+    $picture = imagecreatetruecolor(64, $high);
+    imagealphablending($picture, false);
+    imagesavealpha($picture, true);
+    imagefill($picture, 0, 0, (int) imagecolorallocatealpha($picture, 9, 9, 9, $clear ? 127 : 0));
+    imagesetpixel($picture, 4, 20, (int) imagecolorallocate($picture, 200, 0, 0));
+    ob_start();
+    imagepng($picture);
+
+    return (string) ob_get_clean();
+};
+$look = function (?string $picture, int $x, int $y): ?array {
+    $picture = $picture === null ? null : imagecreatefromstring((string) base64_decode(substr($picture, 22)));
+
+    return $picture ? [imagesx($picture), imagesy($picture), ...array_values(imagecolorsforindex($picture, (int) imagecolorat($picture, $x, $y)))] : null;
+};
+$is('an old skin gets its other leg, as in a mirror', [64, 64, 200, 0, 0, 0], $look(Mojang::whole($skin(32, true)), 16 + 4 + 3, 52));
+$is('a hat that is only filled in is none', [64, 64, 0, 0, 0, 127], $look(Mojang::whole($skin(32, false)), 41, 9));
+$is('a new skin stays as it is', [64, 64, 200, 0, 0, 0], $look(Mojang::whole($skin(64, true)), 4, 20));
+$is('no skin', [null, null], [Mojang::whole('x'), Mojang::whole((function () { $one = imagecreatetruecolor(65, 64); ob_start(); imagepng($one); return (string) ob_get_clean(); })())]);
 
 echo $wrong ? "$wrong of $asked wrong\n" : "$asked right\n";
 exit($wrong ? 1 : 0);

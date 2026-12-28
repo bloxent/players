@@ -1,6 +1,7 @@
 import { Alert, Button, Input, PanelLink } from '@pterodactyl/sdk';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useDay, usePlace, useReturn, type Visit } from './api';
+import Often from './Often';
 import { Nothing, Problem, Waiting } from './Page';
 import { clock, dayName, length, secondsOf } from './when';
 import { useWords } from './words';
@@ -11,8 +12,23 @@ function Return() {
     return null;
 }
 
-/** One day: a line for everybody who was there, with the time from midnight to midnight. */
+/** Day by day, or who came how often. */
 export default function History() {
+    const { t } = useWords();
+    const [place, go] = usePlace();
+    return (
+        <>
+            <div className='plrs-kinds' role='group' aria-label={t('history')}>
+                <button type='button' className='plrs-kind' aria-pressed={!place.often} onClick={() => go({ tab: 'history' }, true)}>{t('by_day')}</button>
+                <button type='button' className='plrs-kind' aria-pressed={place.often !== undefined} onClick={() => go({ tab: 'history', often: 30 }, true)}>{t('by_person')}</button>
+            </div>
+            {place.often ? <Often /> : <Day />}
+        </>
+    );
+}
+
+/** One day: a line for everybody who was there, with the time from midnight to midnight. */
+function Day() {
     const { t, locale } = useWords();
     const [place, go, to] = usePlace();
     const { data, error, isPending, isPlaceholderData, refetch } = useDay(place.day);

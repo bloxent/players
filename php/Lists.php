@@ -53,6 +53,17 @@ final class Lists
         };
     }
 
+    /** Keeps an address out, or no longer. */
+    public function address(string $ip, bool $ban, string $reason = '', ?int $until = null): void
+    {
+        $this->game->bedrock() && throw new Refused('bedrock', 422);
+        $this->rewrite(Addresses::FILE, function (array $rows) use ($ip, $ban, $reason, $until): array {
+            $rest = array_values(array_filter($rows, fn (array $row): bool => ($row['ip'] ?? null) !== $ip));
+
+            return $ban ? [...$rest, ['ip' => $ip, 'created' => $this->created = Timed::date(time()), 'source' => 'Panel', 'expires' => $until === null ? 'forever' : Timed::date($until), 'reason' => $reason === '' ? 'Banned by an operator.' : $reason]] : $rest;
+        });
+    }
+
     public function allowlist(bool $on): void
     {
         $this->edit('server.properties', function (?string $old) use ($on): string {

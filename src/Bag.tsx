@@ -1,5 +1,5 @@
 import { Button, Card, Dialog, NumberInput, Tooltip } from '@pterodactyl/sdk';
-import { useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent as Pressed } from 'react';
 import type { Action, Body, Card as About, Item } from './api';
 import { Field, idOf, ItemField, useDo } from './Ask';
 import { signOf, Thing } from './things';
@@ -35,14 +35,36 @@ export default function Bag({ about, body, why }: { about: About; body: Body; wh
     const shown = new Set([...worn, ...range(36).map((n) => `container.${n}`), ...range(27).map((n) => `enderchest.${n}`)]);
     const more = all.filter((item) => !item.at || !shown.has(item.at));
     const has = (action: Action) => about.can.actions.includes(action);
-    const field = (places: string[], label: string, name: string) => <Grid places={places} by={by} label={label} name={name} puts={why === null && has('put')} onOpen={setOpen} />;
+    const { doing, busy } = useDo();
+    const moves = why === null && about.desk.moves && has('move');
+    // Picked up in the box of a thing, for fingers and the keyboard: the next place that is pressed gets it.
+    const [held, setHeld] = useState<Open | null>(null);
+    const put = async (from: Open, at: string) => {
+        setHeld(null);
+        if (from.at !== at && !busy && from.item?.mark) await doing({ action: 'move', name: about.person.name ?? '', slot: from.at, mark: from.item.mark, goal: at, goal_mark: by.get(at)?.mark });
+    };
+    const drag = useDrag((from, at) => void put({ at: from, item: by.get(from) }, at));
+    useEffect(() => {
+        if (!held) return;
+        const leave = (event: globalThis.KeyboardEvent) => event.key === 'Escape' && setHeld(null);
+        window.addEventListener('keydown', leave);
+        return () => window.removeEventListener('keydown', leave);
+    }, [held]);
+    const field = (places: string[], label: string, name: string) => <Grid places={places} by={by} label={label} name={name} puts={held !== null || (why === null && has('put'))} onOpen={(one) => (held ? void put(held, one.at) : setOpen(one))} />;
 
     return (
         <Card className='plrs-part plrs-part-carries'>
             <div className='plrs-part-top'>
                 <h2 className='plrs-part-title'>{t('carries')}</h2>
-                <Button.Text onClick={() => setList(!list)}>{t(list ? 'as_grid' : 'as_list')}</Button.Text>
+                <Button.Text onClick={() => { setList(!list); setHeld(null); }}>{t(list ? 'as_grid' : 'as_list')}</Button.Text>
             </div>
+            {held && (
+                <div className='plrs-held' role='status'>
+                    <p>{t('move_where', { item: held.item?.called ?? held.item?.name ?? held.item?.id ?? '' })}</p>
+                    <Button.Text onClick={() => setHeld(null)}>{t('cancel')}</Button.Text>
+                </div>
+            )}
+            {moves && !list && !held && all.length > 0 && <p className='plrs-quiet plrs-drag-note'>{t('move_note')}</p>}
             {list ? (
                 <>
                     <List title={t('worn')} items={body.worn} onOpen={setOpen} />
@@ -51,7 +73,7 @@ export default function Bag({ about, body, why }: { about: About; body: Body; wh
                     <List title={t('ender')} items={body.ender} onOpen={setOpen} />
                 </>
             ) : (
-                <div className='plrs-bags' data-more={more.length > 0 || undefined}>
+                <div className='plrs-bags' data-more={more.length > 0 || undefined} data-moves={moves || undefined} data-held={held ? '' : undefined} aria-busy={busy} {...(moves && !held && !busy ? drag.on : {})}>
                     <div className='plrs-bag-worn'>
                         <h3>{t('worn')}</h3>
                         {field(worn, t('worn'), 'worn')}
@@ -69,10 +91,69 @@ export default function Bag({ about, body, why }: { about: About; body: Body; wh
                     {more.length > 0 && <List title={t('elsewhere')} items={more} onOpen={setOpen} />}
                 </div>
             )}
-            {open && <Look open={open} about={about} why={why} onClose={() => setOpen(null)} />}
+            {drag.at && <Carried at={drag.at} item={by.get(drag.from)} />}
+            {open && <Look open={open} about={about} why={why} onMove={moves && !list && open.item?.mark && open.at ? () => { setHeld(open); setOpen(null); } : undefined} onClose={() => setOpen(null)} />}
         </Card>
     );
 }
+
+/** Dragging with a mouse or a pen. A finger scrolls the page, so for fingers there is the button in the box of a thing. */
+function useDrag(drop: (from: string, to: string) => void) {
+    const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+    const from = useRef('');
+    const end = useRef<(() => void) | null>(null);
+    useEffect(() => () => end.current?.(), []);
+    const down = (event: Pressed<HTMLElement>) => {
+        const slot = (event.target as HTMLElement).closest<HTMLElement>('[data-at]');
+        if (event.button !== 0 || event.pointerType === 'touch' || !slot || slot.dataset.empty !== undefined || end.current) return;
+        const start = { x: event.clientX, y: event.clientY };
+        let over: HTMLElement | null = null;
+        let going = false;
+        const mark = (next: HTMLElement | null) => {
+            if (next === over) return;
+            over?.removeAttribute('data-over');
+            next?.setAttribute('data-over', '');
+            over = next;
+        };
+        const move = (now: PointerEvent) => {
+            if (!going && Math.hypot(now.clientX - start.x, now.clientY - start.y) < 6) return;
+            going = true;
+            from.current = slot.dataset.at!;
+            setAt({ x: now.clientX, y: now.clientY });
+            mark(document.elementFromPoint(now.clientX, now.clientY)?.closest<HTMLElement>('.plrs-slot[data-at]') ?? null);
+        };
+        const stop = () => {
+            mark(null);
+            window.removeEventListener('pointermove', move);
+            window.removeEventListener('pointerup', up);
+            window.removeEventListener('pointercancel', stop);
+            window.removeEventListener('keydown', key);
+            end.current = null;
+            setAt(null);
+        };
+        const up = () => {
+            const to = over?.dataset.at;
+            const was = going;
+            stop();
+            if (!was) return;
+            // Letting go is not pressing: the box of the thing stays closed.
+            const quiet = (click: MouseEvent) => { click.stopPropagation(); click.preventDefault(); };
+            window.addEventListener('click', quiet, { capture: true, once: true });
+            setTimeout(() => window.removeEventListener('click', quiet, { capture: true }), 0);
+            if (to && to !== slot.dataset.at) drop(slot.dataset.at!, to);
+        };
+        const key = (pressed: globalThis.KeyboardEvent) => pressed.key === 'Escape' && stop();
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
+        window.addEventListener('pointercancel', stop);
+        window.addEventListener('keydown', key);
+        end.current = stop;
+    };
+    return { at, from: from.current, on: { onPointerDown: down, onDragStart: (event: { preventDefault: () => void }) => event.preventDefault() } };
+}
+
+const Carried = ({ at, item }: { at: { x: number; y: number }; item?: Item }) =>
+    item ? <span className='plrs-carried' style={{ transform: `translate(${at.x}px, ${at.y}px)` }} aria-hidden><Thing id={item.id} /></span> : null;
 
 /** One stop for the Tab key, and arrows inside, as in the game's own grid. */
 function Grid({ places, by, label, name, puts, onOpen }: { places: string[]; by: Map<string | undefined, Item>; label: string; name: string; puts: boolean; onOpen: (open: Open) => void }) {
@@ -184,7 +265,7 @@ function List({ title, items = [], onOpen }: { title: string; items?: Item[]; on
 }
 
 /** One place: what lies there, and what can be done with it. */
-function Look({ open: { at, item }, about, why, onClose }: { open: Open; about: About; why: string | null; onClose: () => void }) {
+function Look({ open: { at, item }, about, why, onMove, onClose }: { open: Open; about: About; why: string | null; onMove?: () => void; onClose: () => void }) {
     const { t, dir, locale } = useWords();
     const { doing, busy } = useDo();
     const form = useId();
@@ -241,6 +322,7 @@ function Look({ open: { at, item }, about, why, onClose }: { open: Open; about: 
                     </div>
                 )}
                 {!can && <p className='plrs-quiet'>{why ?? t('only_look')}</p>}
+                {onMove && !sure && <Button isSecondary className='plrs-move' onClick={onMove}>{t('do_move')}</Button>}
                 {problem && <p className='plrs-wrong' role='alert'>{problem}</p>}
             </form>
             <Dialog.Footer>

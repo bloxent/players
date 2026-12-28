@@ -36,6 +36,22 @@ $done = [
     'take' => 'Забрал :count :item у :name',
     'amount' => 'Изменил количество :item у :name на :count',
     'put' => 'Положил :count :item в инвентарь :name',
+    'move' => ':name: предмет :item перемещён в инвентаре',
+    'effect' => ':name: наложен эффект :effect',
+    'cure' => ':name: снят эффект :effect',
+    'cure-all' => ':name: сняты все эффекты',
+    'grant' => ':name: выдано достижение :advancement',
+    'grant-all' => ':name: выданы все достижения',
+    'revoke' => ':name: забрано достижение :advancement',
+    'revoke-all' => ':name: забраны все достижения',
+    'ban-ip' => 'Забанен адрес :ip',
+    'ban-ip-until' => 'Забанен адрес :ip до :until',
+    'ban-ip-of' => ':name: забанен адрес',
+    'ban-ip-of-until' => ':name: забанен адрес до :until',
+    'pardon-ip' => 'Снят бан адреса :ip',
+    'wipe' => ':name: данные стёрты',
+    'unwipe' => ':name: данные возвращены',
+    'unkeep' => ':name: копия данных удалена',
 ];
 
 // The same sentences for what nobody confirmed.

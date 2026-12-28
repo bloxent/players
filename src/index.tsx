@@ -1,7 +1,8 @@
 import './styles.css';
-import { definePterodactylExtension, http, type ScreenContext } from '@pterodactyl/sdk';
-import { useSuspenseQuery } from '@tanstack/react-query';
+import { definePterodactylExtension, http, useCurrentServerRequired, type ScreenContext } from '@pterodactyl/sdk';
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { askHere, hereKey, type Here } from './here';
+import { Strip, Tile } from './On';
 import { useOpen, useSaid } from './plans';
 
 /** The menu shows Players only for servers that look like Minecraft. */
@@ -30,8 +31,23 @@ function useIsHere({ server, user }: ScreenContext): boolean {
     return said ? said.here : here || told;
 }
 
+/** The owner can switch off that the number stands in other pages. Then nothing is asked. */
+const shown = () => (window as unknown as { SiteConfiguration?: { extensions?: { id: string; config?: { strip?: boolean } }[] } }).SiteConfiguration?.extensions?.find((one) => one.id === 'players')?.config?.strip !== false;
+
+/** Only where Players is in the menu, which was worked out already. */
+function Above() {
+    const { uuid } = useCurrentServerRequired().attributes;
+    const open = useOpen('players', uuid);
+    const said = useSaid<Here>('players', uuid);
+    const asked = useQuery({ queryKey: hereKey(uuid, true), queryFn: () => askHere(uuid), enabled: open && !said, staleTime: 600_000, retry: false });
+    return open && (said ?? asked.data)?.here ? <Strip /> : null;
+}
+
 export default definePterodactylExtension({
-    setup({ screens }) {
+    setup({ screens, slots }) {
         screens.register('main', () => import('./Page'), { visible: useIsHere });
+        if (!shown()) return;
+        slots.register('server.console.before', Above);
+        slots.register('dashboard.serverRow.name.after', ({ data }) => (data ? <Tile uuid={data.attributes.uuid} /> : null));
     },
 });

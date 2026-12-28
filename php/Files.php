@@ -76,7 +76,7 @@ final class Files
             return null;
         }
         // Not for the folders with a file for each person: they can hold thousands.
-        if (! in_array(basename($folder), ['data', 'playerdata', 'stats'], true) && ($all = $this->in($folder)) !== null) {
+        if (! in_array(basename($folder), ['data', 'playerdata', 'stats', 'advancements'], true) && ($all = $this->in($folder)) !== null) {
             if (! isset($all[basename($path)])) {
                 return null;
             }

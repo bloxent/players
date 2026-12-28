@@ -70,6 +70,40 @@ final class Ping
         return ['count' => max(0, $players['online']), 'max' => max(0, (int) ($players['max'] ?? 0)), 'people' => $people];
     }
 
+    /**
+     * Bedrock answers everybody with one line, "MCPE;name;protocol;version;on;most;…", and names nobody.
+     *
+     * @return array{count: int, max: int, people: list<array{name: string, id: string|null}>}|null
+     */
+    public static function bedrock(string $host, int $port): ?array
+    {
+        $at = str_contains($host, ':') ? "[$host]" : $host;
+        $line = @stream_socket_client("udp://$at:$port", $code, $text, 1);
+        if ($line === false) {
+            return null;
+        }
+        try {
+            stream_set_timeout($line, 1);
+            // "Is somebody there", the time, a fixed sign of the protocol, and a number of ours.
+            @fwrite($line, "\x01".pack('J', 1)."\x00\xff\xff\x00\xfe\xfe\xfe\xfe\xfd\xfd\xfd\xfd\x12\x34\x56\x78".random_bytes(8));
+
+            return self::unconnected((string) @fread($line, 2048));
+        } finally {
+            fclose($line);
+        }
+    }
+
+    /** @return array{count: int, max: int, people: list<array{name: string, id: string|null}>}|null */
+    public static function unconnected(string $answer): ?array
+    {
+        if (strlen($answer) < 35 || $answer[0] !== "\x1c") {
+            return null;
+        }
+        $parts = explode(';', substr($answer, 35));
+
+        return count($parts) >= 6 && ctype_digit($parts[4]) && ctype_digit($parts[5]) ? ['count' => (int) $parts[4], 'max' => (int) $parts[5], 'people' => []] : null;
+    }
+
     private static function number(int $value): string
     {
         $out = '';

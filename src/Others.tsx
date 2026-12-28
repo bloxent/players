@@ -6,6 +6,7 @@ import { act, useOther, type Act, type Ask, type Entry, type ListName, type Othe
 import { Nothing, Problem, Waiting } from './Page';
 import Record from './Record';
 import { exactly, when } from './when';
+import Figures from './Figures';
 import { mark } from './mark';
 import { useWords } from './words';
 
@@ -83,6 +84,7 @@ function All({ other, ask }: { other: Other; ask: (target: Target) => void }) {
                     </div>
                 )}
             </Card>
+            <Figures day={other.day} week={other.week} />
             {read.problem && (
                 <Alert type='warning' className='plrs-setup'>{t(`o.setup_${read.problem.code}`, { about: read.problem.about })}</Alert>
             )}

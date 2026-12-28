@@ -9,5 +9,7 @@ for test in units desk others plans lift attack games panel; do
     echo "--- $test"
     out=$(docker exec "$box" timeout 900 php "/tmp/plrs-run/tests/$test.php" 2>&1) || { bad=1; echo "$out" | grep '^WRONG' | head -40; }
     echo "$out" | tail -1
+    # One that fell over in the middle may still end with 0: only the last line of a whole run counts.
+    echo "$out" | tail -1 | grep -qE '^([0-9]+ right|[0-9]+ asked, 0 wrong|All [0-9]+ right\.?)$' || { bad=1; echo "WRONG $test did not come to its end"; echo "$out" | grep -v '^ *$' | head -5; }
 done
 exit $bad

@@ -59,7 +59,7 @@ final class Mojang
             Cache::put("players:mojang:look:$id", $found, $face !== null ? 604_800 : 86_400);
 
             return $found;
-        } catch (Refused) {
+        } catch (Throwable) {
             return null;
         }
     }
@@ -67,17 +67,103 @@ final class Mojang
     /** The skin is only taken from the one server Mojang keeps them on. */
     private static function face(string $url): ?string
     {
+        $bytes = self::texture($url);
+
+        return $bytes === null ? null : self::cut($bytes);
+    }
+
+    private static function texture(string $url): ?string
+    {
         if (preg_match('#^https?://textures\.minecraft\.net/texture/([0-9a-f]{20,80})$#D', $url, $part) !== 1 || ! self::free()) {
             return null;
         }
-        $answer = Outside::to("https://textures.minecraft.net/texture/$part[1]", 5)->withOptions(['stream' => true])->get("https://textures.minecraft.net/texture/$part[1]");
-        $picture = $answer->ok() ? $answer->toPsrResponse()->getBody() : null;
-        $bytes = '';
-        while ($picture !== null && ! $picture->eof() && strlen($bytes) <= 65_536) {
-            $bytes .= $picture->read(8192);
-        }
+        // Not as a stream: that way of asking does not know the address that was checked, and looks the name up again.
+        $answer = Outside::to("https://textures.minecraft.net/texture/$part[1]", 5)
+            ->withOptions(['curl' => [CURLOPT_NOPROGRESS => false, CURLOPT_XFERINFOFUNCTION => fn ($line, int $all, int $now): int => max($all, $now) > 65_536 ? 1 : 0]])
+            ->get("https://textures.minecraft.net/texture/$part[1]");
+        $bytes = $answer->ok() ? $answer->body() : '';
 
-        return $bytes !== '' && strlen($bytes) <= 65_536 ? self::cut($bytes) : null;
+        return $bytes !== '' && strlen($bytes) <= 65_536 ? $bytes : null;
+    }
+
+    /**
+     * The whole skin, for the figure on somebody's page.
+     *
+     * @return array{skin: string, slim: bool}|null null: none, or not now
+     */
+    public static function skin(string $id): ?array
+    {
+        if (! Names::atMojang($id)) {
+            return null;
+        }
+        $known = Cache::get("players:mojang:skin:$id");
+        if ($known !== null) {
+            return $known ?: null;
+        }
+        try {
+            $answer = self::get(self::PROFILE.str_replace('-', '', $id));
+            $found = null;
+            foreach (is_array($answer['properties'] ?? null) ? $answer['properties'] : [] as $one) {
+                if (($one['name'] ?? '') === 'textures') {
+                    $skin = json_decode((string) base64_decode((string) ($one['value'] ?? '')), true)['textures']['SKIN'] ?? null;
+                    $bytes = is_string($skin['url'] ?? null) ? self::texture($skin['url']) : null;
+                    $picture = $bytes === null ? null : self::whole($bytes);
+                    $found = $picture === null ? null : ['skin' => $picture, 'slim' => ($skin['metadata']['model'] ?? '') === 'slim'];
+                }
+            }
+            Cache::put("players:mojang:skin:$id", $found ?? false, $found === null ? 3600 : 86_400);
+
+            return $found;
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * Drawn anew, so that only a picture goes to the browser, and always 64 by 64: a skin from before 2014 has one arm and one leg, and the game
+     * draws the other ones as in a mirror.
+     */
+    public static function whole(string $png): ?string
+    {
+        $size = @getimagesizefromstring($png);
+        if ($size === false || $size[2] !== IMAGETYPE_PNG || $size[0] !== 64 || ! in_array($size[1], [32, 64], true)) {
+            return null;
+        }
+        $skin = @imagecreatefromstring($png);
+        if ($skin === false) {
+            return null;
+        }
+        imagepalettetotruecolor($skin);
+        $whole = imagecreatetruecolor(64, 64);
+        imagealphablending($whole, false);
+        imagesavealpha($whole, true);
+        imagefill($whole, 0, 0, (int) imagecolorallocatealpha($whole, 0, 0, 0, 127));
+        $old = $size[1] === 32;
+        // Without any transparency the field of the hat is only filled in.
+        $filled = $old;
+        for ($n = 0; $n < 64 && $filled; $n++) {
+            $filled = (imagecolorat($skin, 40 + $n % 8, 8 + intdiv($n, 8)) >> 24 & 127) === 0;
+        }
+        for ($y = 0; $y < $size[1]; $y++) {
+            for ($x = 0; $x < 64; $x++) {
+                $filled && $y < 16 && $x >= 32 || imagesetpixel($whole, $x, $y, (int) imagecolorat($skin, $x, $y));
+            }
+        }
+        if ($old) {
+            foreach ([[0, 16, 48], [40, 32, 48]] as [$from, $left, $top]) {
+                // Ends, then the four sides: what was outside becomes the inside.
+                foreach ([[4, 0, 4, 4, 4], [8, 0, 4, 4, 8], [0, 4, 4, 12, 8], [4, 4, 4, 12, 4], [8, 4, 4, 12, 0], [12, 4, 4, 12, 12]] as [$x, $y, $wide, $high, $to]) {
+                    for ($n = 0; $n < $wide * $high; $n++) {
+                        [$at, $line] = [$n % $wide, intdiv($n, $wide)];
+                        imagesetpixel($whole, $left + $to + $wide - 1 - $at, $top + $y + $line, (int) imagecolorat($skin, $from + $x + $at, 16 + $y + $line));
+                    }
+                }
+            }
+        }
+        ob_start();
+        imagepng($whole, null, 9);
+
+        return 'data:image/png;base64,'.base64_encode((string) ob_get_clean());
     }
 
     /** Eight by eight points: the face, and over it the hat. */

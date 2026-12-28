@@ -16,4 +16,8 @@ return [
     'strict_help' => 'Activado: un subusuario también necesita el permiso de consola o archivos. Desactivado: bastan los permisos de Jugadores, y un ayudante puede moderar sin toda la consola.',
     'profiles' => 'Tus propios juegos',
     'profiles_help' => 'Una lista JSON de perfiles para juegos que la extensión no conoce, o para sustituir uno. Solo se usa la consola. Consulta el README. Cada perfil necesita id, name, way (console), match y actions; list es opcional. Con Plans instalado, un egg que Plans no reconoce sigue cerrado hasta que lo abras: Administración, Plans, Eggs.',
+    'right_addresses' => 'Ver, añadir y levantar baneos de direcciones. Una dirección puede ser de muchas personas. Cambiarlos también requiere el permiso de consola, o cambiar archivos con el servidor apagado.',
+    'right_wipe' => 'Borrar lo que una persona tiene en el mundo, recuperarlo y eliminar las copias. También requiere el permiso de eliminar archivos.',
+    'strip' => 'Mostrar cuántos hay en otras páginas',
+    'strip_help' => 'Encima de la consola y en la lista de servidores. Pregunta una vez por minuto mientras la página está abierta y nunca escribe en una consola. Desactivado: solo en la página Jugadores.',
 ];

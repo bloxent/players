@@ -10,6 +10,7 @@ use Players\Others\OthersController;
 use Players\Others\Profiles;
 use Pterodactyl\Contracts\Servers\ReadsServerState;
 use Pterodactyl\Exceptions\Http\Connection\DaemonConnectionException;
+use Pterodactyl\Facades\Extensions;
 use Pterodactyl\Models\Server;
 use Pterodactyl\Models\User;
 use RuntimeException;
@@ -90,7 +91,13 @@ final class PlayersController
             'people' => $this->named(array_slice($found, ($page - 1) * self::PAGE, self::PAGE), $server, $game),
             'found' => count($found), 'page' => $page, 'pages' => $pages,
             'can' => Rights::of($user, $server, $state),
-        ]);
+        ] + self::figures($user, $server));
+    }
+
+    /** The chart of the day from the extension Insights, and whether it has the picture of the week. Without it: nothing. @return array{day: mixed, week: bool} */
+    public static function figures(User $user, Server $server): array
+    {
+        return ['day' => event('insights.figures', [$user, $server, 'day'])[0] ?? null, 'week' => Extensions::isAvailable('insights') && class_exists(\Insights\Heat::class) && $user->can('ext.insights.view', $server)];
     }
 
     public function person(Request $request, Server $server, ReadsServerState $states): JsonResponse
@@ -142,7 +149,7 @@ final class PlayersController
         }
 
         return new JsonResponse([
-            'desk' => self::desk($game, $start), 'game' => $game->kind, 'state' => $state, 'person' => $person, 'body' => $body, 'statistics' => $statistics, 'unreadable' => $problem === true,
+            'desk' => self::desk($game, $start) + ['maps' => ! $game->bedrock() && Around::here($user, $server), 'skins' => $person['id'] !== null && Names::atMojang($person['id']) && Rules::get('mojang')], 'game' => $game->kind, 'state' => $state, 'person' => $person, 'body' => $body, 'statistics' => $statistics, 'unreadable' => $problem === true,
             'visits' => $person['name'] !== null && ! $game->bedrock() ? (new History($server))->person($person['name'], $state === 'running') : [],
             'level' => $game->level(), 'spawn' => $start['spawn'] !== null, 'names' => array_values(array_filter(array_column($online['people'], 'name'))),
             'can' => $can,
@@ -169,6 +176,9 @@ final class PlayersController
             'forever' => ! $bedrock && $version >= 3337,
             // The number of a named or enchanted thing can only be changed since 1.20.5.
             'counts' => $version >= 3837, 'plugins' => $game->plugins,
+            'effects' => Effects::all($bedrock, $version), 'advancements' => ! $bedrock && $version >= 1139,
+            // One thing can be copied to another place by a command since 1.17.
+            'moves' => ! $bedrock && $version >= 2724,
         ];
     }
 

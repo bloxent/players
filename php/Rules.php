@@ -11,14 +11,16 @@ use Pterodactyl\Services\Extensions\ExtensionSettingDefinition as Setting;
 /** What the owner of the panel decided. */
 final class Rules
 {
-    private const array DEFAULTS = ['mojang' => true, 'console' => true, 'live' => true, 'strict' => true];
+    private const array DEFAULTS = ['mojang' => true, 'console' => true, 'live' => true, 'strict' => true, 'strip' => true];
 
     /** @return list<Setting> */
     public static function form(): array
     {
         $say = fn (string $key): string => (string) trans("ext-players::settings.$key");
 
-        $all = array_map(fn (string $key): Setting => Setting::make($key, $key, self::DEFAULTS[$key], ['boolean'])->field('toggle')->label($say($key))->help($say("{$key}_help")), array_keys(self::DEFAULTS));
+        $all = array_map(fn (string $key): Setting => Setting::make($key, $key, self::DEFAULTS[$key], ['boolean'])->field('toggle')->label($say($key))->help($say("{$key}_help")), array_diff(array_keys(self::DEFAULTS), ['strip']));
+        // The browser knows this one, so that nothing is asked where it is off.
+        $all[] = Setting::make('strip', 'strip', true, ['boolean'])->field('toggle')->frontend()->frontendType('boolean')->label($say('strip'))->help($say('strip_help'));
         $check = function (string $attribute, mixed $value, \Closure $fail): void {
             $wrong = Profiles::complaint((string) $value);
             $wrong === null || $fail($wrong);

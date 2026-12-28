@@ -24,6 +24,10 @@
         letter-spacing: normal !important;
         text-transform: none !important;
     }
+    /* Focus is put here only so that the page is read out from its heading; nothing can be pressed. */
+    .plrs-page h1[tabindex='-1'] {
+        outline: none !important;
+    }
     /* Everything to press is large enough for a finger. */
     .plrs-page [role='switch']::before {
         content: '';
@@ -912,6 +916,9 @@
     .plrs-part-top .plrs-part-title {
         margin: 0;
     }
+    .plrs-part-top + p {
+        margin-top: 0.5rem;
+    }
     .plrs-page .plrs-copy {
         /* Large enough for a finger without pushing the lines apart. */
         margin-block: -0.6rem;
@@ -1041,8 +1048,11 @@
         position: relative;
         display: grid;
         place-items: center;
-        min-width: 0;
+        width: 100%;
+        min-width: 0 !important;
+        height: auto !important;
         min-height: 0 !important;
+        padding: 0;
         aspect-ratio: 1;
         border: 1px solid var(--border);
         border-radius: 0.45rem;
@@ -1287,5 +1297,257 @@
         .plrs-gauge-do > button {
             flex: 1 1 auto;
         }
+    }
+}
+
+@layer components {
+    /* Above the console, and beside a name in the list of servers: outside our own page. */
+    .plrs-strip,
+    .plrs-aside {
+        --plrs-quiet: color-mix(in oklab, var(--muted-foreground) 25%, var(--foreground));
+        color: var(--plrs-quiet);
+        font-size: 0.875rem;
+        font-variant-numeric: tabular-nums;
+    }
+    .plrs-strip {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 0.75rem;
+        margin-bottom: 0.75rem;
+    }
+    .plrs-strip-count {
+        color: var(--foreground);
+        font-weight: 500;
+    }
+    .plrs-strip ul {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 0.75rem;
+        min-width: 0;
+    }
+    .plrs-strip a {
+        display: inline-block;
+        padding-block: 0.3rem;
+        overflow-wrap: anywhere;
+        transition: color 140ms ease-out;
+    }
+    .plrs-strip a:hover {
+        color: var(--foreground);
+        text-decoration: underline;
+        text-underline-offset: 0.2em;
+    }
+    .plrs-aside {
+        display: block;
+        margin-inline-start: 0.75rem;
+        font-size: 0.75rem;
+        white-space: nowrap;
+    }
+    .plrs-link {
+        text-decoration: underline;
+        text-decoration-color: var(--border);
+        text-underline-offset: 0.2em;
+        transition: color 140ms ease-out;
+    }
+    .plrs-link:hover {
+        color: var(--foreground);
+    }
+    .plrs-page > .plrs-link {
+        align-self: flex-start;
+        color: var(--plrs-quiet);
+        font-size: 0.875rem;
+    }
+
+    .plrs-ip {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.75rem 1rem;
+    }
+    .plrs-ip > button {
+        flex: none;
+    }
+    .plrs-check {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        min-height: 2.5rem;
+        font-size: 0.875rem;
+    }
+    .plrs-check input {
+        accent-color: var(--primary);
+        width: 1.1rem;
+        height: 1.1rem;
+    }
+
+    .plrs-effects {
+        display: grid;
+        gap: 0.75rem;
+        margin-top: 0.75rem;
+    }
+    .plrs-effects ~ button,
+    .plrs-effect-take ~ button {
+        margin-top: 0.75rem;
+    }
+    .plrs-effect-take {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 0.5rem 0.75rem;
+        margin-top: 0.75rem;
+    }
+    .plrs-effect-take > .plrs-field {
+        flex: 1 1 12rem;
+    }
+
+    .plrs-part-advances,
+    .plrs-part-kept {
+        display: grid;
+        gap: 0.9rem;
+    }
+    .plrs-part-kept .plrs-part-title {
+        margin: 0;
+    }
+    .plrs-advances {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+        gap: 0.25rem 1.5rem;
+        max-height: 30rem;
+        overflow: auto;
+    }
+    .plrs-advance {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        min-height: 3.5rem;
+        padding-block: 0.35rem;
+    }
+    .plrs-advance > button {
+        flex: none;
+    }
+
+    /* Moving things */
+    .plrs-bags[data-moves] .plrs-slot:not([data-empty]) {
+        cursor: grab;
+        user-select: none;
+    }
+    .plrs-page .plrs-slot[data-over],
+    .plrs-bags[data-held] .plrs-slot:hover {
+        border-color: var(--primary);
+        box-shadow: inset 0 0 0 1px var(--primary);
+    }
+    .plrs-bags[aria-busy='true'] {
+        opacity: 0.6;
+        transition: opacity 140ms ease-out;
+    }
+    .plrs-carried {
+        position: fixed;
+        z-index: 60;
+        top: -1.25rem;
+        left: -1.25rem;
+        width: 2.5rem;
+        height: 2.5rem;
+        pointer-events: none;
+    }
+    .plrs-carried .plrs-thing {
+        width: 100%;
+        height: 100%;
+    }
+    .plrs-held {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.25rem 1rem;
+        padding-inline: 0.9rem;
+        border: 1px solid var(--primary);
+        border-radius: 0.6rem;
+        font-size: 0.875rem;
+    }
+    .plrs-drag-note {
+        margin-block: 0;
+    }
+
+    /* The figure: twelve boxes of six sides */
+    .plrs-skin {
+        display: grid;
+        place-items: center;
+        height: 15rem;
+        border-radius: 0.6rem;
+        cursor: grab;
+        perspective: 900px;
+        touch-action: pan-y;
+        user-select: none;
+    }
+    .plrs-skin:active {
+        cursor: grabbing;
+    }
+    .plrs-skin:focus-visible {
+        outline: 2px solid var(--primary);
+        outline-offset: 2px;
+    }
+    .plrs-figure,
+    .plrs-figure > div {
+        position: relative;
+        width: 0;
+        height: 0;
+        transform-style: preserve-3d;
+    }
+    .plrs-figure > div {
+        position: absolute;
+    }
+    .plrs-figure span {
+        position: absolute;
+        backface-visibility: visible;
+        background-repeat: no-repeat;
+        image-rendering: pixelated;
+    }
+
+    /* The map: north is up, in every language */
+    .plrs-map {
+        display: grid;
+        gap: 0.6rem;
+    }
+    .plrs-map-field {
+        position: relative;
+        overflow: hidden;
+        max-width: 24rem;
+        aspect-ratio: 1;
+        border: 1px solid var(--border);
+        border-radius: 0.6rem;
+        background: color-mix(in oklab, var(--foreground) 5%, var(--card));
+    }
+    .plrs-map-field img {
+        width: 100%;
+        height: 100%;
+        image-rendering: pixelated;
+    }
+    .plrs-map-here,
+    .plrs-map-died {
+        width: 0.8rem;
+        height: 0.8rem;
+        border: 2px solid #fff;
+        border-radius: 50%;
+        background: var(--primary);
+        box-shadow: 0 0 0 1px rgb(0 0 0 / 60%);
+    }
+    .plrs-map-died {
+        border-radius: 0.2rem;
+        background: var(--destructive);
+    }
+    .plrs-map-field > span {
+        position: absolute;
+        transform: translate(-50%, -50%);
+    }
+    .plrs-map-key {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 1rem;
+    }
+    .plrs-map-key li {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
     }
 }

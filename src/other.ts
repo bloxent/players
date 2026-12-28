@@ -1,6 +1,6 @@
 import { http, queryClient } from '@pterodactyl/sdk';
 import { useQuery } from '@tanstack/react-query';
-import { address, useUuid } from './api';
+import { address, useUuid, type Figured } from './api';
 
 export type Act = 'message' | 'kick' | 'ban' | 'unban' | 'allow' | 'disallow' | 'op' | 'deop';
 export type ListName = 'bans' | 'allow' | 'admins';
@@ -36,7 +36,7 @@ export interface Logged {
     at: number;
     until: number | null;
 }
-export interface Other {
+export interface Other extends Figured {
     game: 'other';
     state: string;
     profile: { id: string; name: string; way: string; idLabel: string | null };

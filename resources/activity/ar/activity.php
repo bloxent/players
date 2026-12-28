@@ -36,6 +36,22 @@ $done = [
     'take' => 'أخذ :count من :item من :name',
     'amount' => 'غيّر عدد :item لدى :name إلى :count',
     'put' => 'وضع :count من :item في حقيبة :name',
+    'move' => 'نقل :item في حقيبة :name',
+    'effect' => 'أعطى :name التأثير :effect',
+    'cure' => 'أزال التأثير :effect عن :name',
+    'cure-all' => 'أزال كل التأثيرات عن :name',
+    'grant' => 'أعطى :name التقدم :advancement',
+    'grant-all' => 'أعطى :name كل التقدمات',
+    'revoke' => 'سحب التقدم :advancement من :name',
+    'revoke-all' => 'سحب كل التقدمات من :name',
+    'ban-ip' => 'حظر العنوان :ip',
+    'ban-ip-until' => 'حظر العنوان :ip حتى :until',
+    'ban-ip-of' => 'حظر عنوان :name',
+    'ban-ip-of-until' => 'حظر عنوان :name حتى :until',
+    'pardon-ip' => 'رفع الحظر عن العنوان :ip',
+    'wipe' => 'مسح بيانات :name',
+    'unwipe' => 'أعاد بيانات :name',
+    'unkeep' => 'حذف نسخة محفوظة من بيانات :name',
 ];
 
 // The same sentences for what nobody confirmed.

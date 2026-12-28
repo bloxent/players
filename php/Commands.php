@@ -19,7 +19,7 @@ final class Commands
     /** @param  array<string, mixed>  $with */
     public function line(string $action, string $name = '', array $with = []): string
     {
-        $who = in_array($action, ['whitelist', 'save'], true) ? '' : $this->name($name);
+        $who = in_array($action, ['whitelist', 'save', 'pardon-ip'], true) || $action === 'ban-ip' && isset($with['ip']) ? '' : $this->name($name);
         $reason = fn (): string => ($text = self::plain((string) ($with['text'] ?? ''))) === '' ? '' : " $text";
         $list = $this->bedrock ? 'allowlist' : 'whitelist';
 
@@ -49,6 +49,12 @@ final class Commands
             'protect' => $this->protect($who, ($with['on'] ?? false) === true),
             'fly' => $this->java("fly $who ".(($with['on'] ?? false) === true ? 'on' : 'off')),
             'save' => $this->java($this->own('save-all')),
+            'effect' => $this->anyEffect($who, $with),
+            'cure' => $this->cure($who, $with['effect'] ?? null),
+            'grant', 'revoke' => $this->advancement($action, $who, $with['advancement'] ?? null),
+            // The game's own command: a plugin's may want more rights or other words.
+            'ban-ip' => $this->java($this->own('ban-ip '.(isset($with['ip']) ? self::address($with['ip']) : $who).$reason())),
+            'pardon-ip' => $this->java($this->own('pardon-ip '.self::address($with['ip'] ?? null))),
             default => throw new Refused('input', 422),
         };
     }
@@ -56,6 +62,65 @@ final class Commands
     public static function item(mixed $item): string
     {
         return is_string($item) && strlen($item) <= 120 && preg_match('/^(?:[a-z0-9_.-]+:)?[a-z0-9_.\/-]+$/D', $item) === 1 ? $item : throw new Refused('item', 422);
+    }
+
+    /** Four numbers. The game cuts an address at its first colon, so a ban of the longer kind (IPv6) would stand in the list and stop nobody. */
+    public static function address(mixed $ip): string
+    {
+        return is_string($ip) && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false ? $ip : throw new Refused('address', 422);
+    }
+
+    /** The id of an effect or an advancement, with where it is from. */
+    public static function thing(mixed $id, string $problem): string
+    {
+        if (! is_string($id) || strlen($id) > 200 || str_contains($id, '..') || preg_match('/^(?:[a-z0-9_.-]+:)?[a-z0-9_.\/-]+$/D', $id) !== 1) {
+            throw new Refused($problem, 422);
+        }
+
+        return str_contains($id, ':') ? $id : "minecraft:$id";
+    }
+
+    /** @param  array<string, mixed>  $with  level from 1, as the game shows it; seconds 0: without an end */
+    private function anyEffect(string $who, array $with): string
+    {
+        $id = self::thing($with['effect'] ?? null, 'effect');
+        $level = (int) ($with['level'] ?? 1);
+        $seconds = (int) ($with['seconds'] ?? 30);
+        if ($level < 1 || $level > 256 || $seconds < 0 || $seconds > 1_000_000) {
+            throw new Refused('input', 422);
+        }
+        $time = $seconds > 0 ? $seconds : (! $this->bedrock && $this->version >= 3337 ? 'infinite' : 1_000_000);
+        $hide = ($with['on'] ?? true) === false ? 'true' : 'false';
+        $rest = "$time ".($level - 1)." $hide";
+
+        return $this->own(match (true) {
+            $this->bedrock => "effect $who ".str_replace('minecraft:', '', $id)." $rest",
+            $this->modern => "effect give $who $id $rest",
+            default => "effect $who $id $rest",
+        });
+    }
+
+    /** '*' takes every effect away. */
+    private function cure(string $who, mixed $effect): string
+    {
+        $id = $effect === '*' ? null : self::thing($effect, 'effect');
+
+        return $this->own(match (true) {
+            $id === null => $this->modern && ! $this->bedrock ? "effect clear $who" : "effect $who clear",
+            $this->bedrock => "effect $who ".str_replace('minecraft:', '', $id).' 0 0 true',
+            $this->modern => "effect clear $who $id",
+            default => "effect $who $id 0",
+        });
+    }
+
+    /** '*' is all of them. Known since 1.12. */
+    private function advancement(string $action, string $who, mixed $id): string
+    {
+        if ($this->version > 0 && $this->version < 1139 || ! $this->modern && $this->version === 0) {
+            throw new Refused('version_old', 422);
+        }
+
+        return $this->java($this->own("advancement $action $who ".($id === '*' ? 'everything' : 'only '.self::thing($id, 'advancement'))));
     }
 
     private function name(string $name): string

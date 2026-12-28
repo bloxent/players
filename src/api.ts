@@ -3,7 +3,8 @@ import { useEffect } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 export type Action = 'message' | 'kick' | 'ban' | 'unban' | 'allow' | 'disallow' | 'whitelist' | 'op' | 'deop' | 'mode' | 'to' | 'spawn' | 'heal' | 'feed' | 'give' | 'clear'
-    | 'place' | 'damage' | 'starve' | 'kill' | 'xp' | 'protect' | 'fly' | 'save' | 'take' | 'amount' | 'put';
+    | 'place' | 'damage' | 'starve' | 'kill' | 'xp' | 'protect' | 'fly' | 'save' | 'take' | 'amount' | 'put'
+    | 'move' | 'effect' | 'cure' | 'grant' | 'revoke' | 'ban-ip' | 'pardon-ip' | 'wipe' | 'unwipe' | 'unkeep';
 export type Show = 'all' | 'online' | 'offline' | 'allowed' | 'ops' | 'banned';
 
 export interface Person {
@@ -26,8 +27,18 @@ export interface Can {
     moderate: boolean;
     operator: boolean;
     inventory: boolean;
+    addresses: boolean;
+    /** May see which addresses are banned. */
+    ips: boolean;
+    wipe: boolean;
 }
-export interface Known {
+/** What the extension Insights says, when it is there. Only handed on, never read. */
+export interface Figured {
+    day?: object | null;
+    /** Whether it has the picture of the week. */
+    week?: boolean;
+}
+export interface Known extends Figured {
     game: 'java' | 'bedrock';
     state: string;
     online: { source: 'ping' | 'console' | 'log' | 'off'; count: number; max: number | null; whole: boolean; names: string[] };
@@ -87,6 +98,7 @@ export interface Body {
     mode: string | null;
     /** Nothing that armour or magic could stop hurts this person: resistance of the fifth level. */
     safe: boolean;
+    effects?: Effect[];
     flies: boolean | null;
     place: Spot | null;
     died: Spot | null;
@@ -94,6 +106,12 @@ export interface Body {
     hotbar?: Item[];
     pack?: Item[];
     ender?: Item[];
+}
+export interface Effect {
+    id: string;
+    level: number;
+    /** Null: without an end. */
+    seconds: number | null;
 }
 export interface Counted {
     id: string;
@@ -124,6 +142,13 @@ export interface Desk {
     forever: boolean;
     counts: boolean;
     plugins: boolean;
+    /** The effects of this version, without "minecraft:". */
+    effects: string[];
+    advancements: boolean;
+    moves: boolean;
+    /** Whether the extension Worlds has maps this person may see. */
+    maps?: boolean;
+    skins?: boolean;
 }
 export interface Card {
     game: 'java' | 'bedrock';
@@ -153,7 +178,9 @@ export const keyOf = (one: Person) => one.id ?? one.xuid ?? one.name ?? '';
 
 /** Which part of the page is open stands in the address, so that back, reload and a link work. */
 export interface Place {
-    tab?: 'history';
+    tab?: 'history' | 'addresses';
+    /** In the comings and goings: who came how often, over so many days. */
+    often?: 7 | 30 | 90;
     who?: string;
     show?: Show;
     q?: string;
@@ -170,7 +197,8 @@ export function usePlace(): [Place, (next: Place, replace?: boolean) => void, (n
     const navigate = usePanelNavigate();
     const text = (name: string) => (search[name] === undefined || search[name] === null || search[name] === '' ? undefined : String(search[name]));
     const place: Place = {
-        tab: text('tab') === 'history' ? 'history' : undefined,
+        tab: (['history', 'addresses'] as const).find((one) => one === text('tab')),
+        often: ([7, 30, 90] as const).find((one) => String(one) === text('often')),
         // An id of seventeen digits must not be read as a number: it would lose its last ones. It stands with a "~" before it,
         // and one that was already read as too large a number is not taken at all.
         who: typeof search.who === 'number' && !Number.isSafeInteger(search.who) ? undefined : text('who')?.replace(/^~/, ''),
@@ -204,7 +232,7 @@ export function useList(place: Place, off = false) {
         queryFn: async () => (await http.get<List>(address(uuid), { params: { show, search: q, sort, page } })).data,
         placeholderData: keepPreviousData,
         refetchInterval: 30_000,
-        enabled: !off && !place.who && !place.other && place.tab !== 'history',
+        enabled: !off && !place.who && !place.other && place.tab !== 'history' && !place.often,
     });
 }
 
@@ -260,6 +288,63 @@ export function useFaces(ids: string[]) {
     }).data?.faces;
 }
 
+/** One of the smaller questions of the page, asked when its part is looked at. */
+function useMore<T>(what: string, params: Record<string, string | number | undefined>, on = true, again?: number | false) {
+    const uuid = useUuid();
+    return useQuery({
+        queryKey: ['players', uuid, what, params],
+        queryFn: async () => (await http.get<T>(`${address(uuid)}/${what}`, { params, timeout: 40_000 })).data,
+        enabled: on,
+        placeholderData: keepPreviousData,
+        refetchInterval: again,
+        retry: false,
+    });
+}
+export interface Banned {
+    problem: Known['problems'][string] | null;
+    all: number;
+    found: number;
+    page: number;
+    pages: number;
+    list: { ip: string; reason: string; source: string; created: string; expires: string }[];
+}
+export const useAddresses = (search: string, page: number) => useMore<Banned>('addresses', { search: search || undefined, page });
+export interface Advance {
+    id: string;
+    group: string;
+    name: string | null;
+    done: boolean;
+    at: string | null;
+    steps: number;
+}
+export type Advances = { groups: Record<string, number>; list: Advance[]; cut: boolean; why?: undefined } | { why: string };
+export const useAdvances = (who: string, on: boolean) => useMore<Advances>('advancements', { who }, on);
+export const useSkin = (who: string, on: boolean) => useMore<{ skin: { skin: string; slim: boolean } | null }>('skin', { who }, on).data?.skin;
+export interface Around {
+    why: 'nether' | 'unread' | null;
+    picture: string | null;
+    left: number;
+    top: number;
+    wide: number;
+    at: number | null;
+}
+export const useAround = (spot: Spot, wide: number, on: boolean) => useMore<Around>('map', { world: spot.world, x: spot.x, z: spot.z, wide }, on);
+export interface Copy {
+    id: string;
+    at: number;
+    parts: ('body' | 'statistics' | 'advancements')[];
+    world: string;
+}
+export const useKept = (who: string, on: boolean) => useMore<{ copies: Copy[] }>('kept', { who }, on);
+export interface Regular {
+    name: string;
+    visits: number;
+    days: number;
+    seconds: number;
+    last: string;
+}
+export const useRegulars = (days: number) => useMore<{ people: Regular[]; found: number; from: string | null; whole: boolean }>('regulars', { days });
+
 export interface Doing {
     action: Action;
     name?: string;
@@ -281,9 +366,19 @@ export interface Doing {
     unit?: 'levels' | 'points';
     slot?: string;
     mark?: string;
+    /** Where a thing goes, and what lies there. */
+    goal?: string;
+    goal_mark?: string;
+    ip?: string;
+    effect?: string;
+    seconds?: number;
+    advancement?: string;
+    parts?: string[];
+    copy?: string;
 }
 export interface Done {
-    how: 'command' | 'file';
+    /** file: one of the server's lists; files: what somebody has in the world. */
+    how: 'command' | 'file' | 'files';
     ok: boolean | null;
     said: string | null;
     /** Why not, or why it is not known, in a word the page has a sentence for. */
@@ -317,7 +412,7 @@ export async function act(uuid: string, doing: Doing): Promise<Done> {
         if (done.ok) show(uuid, doing, done);
         return done;
     } finally {
-        for (const what of ['list', 'person', 'now', 'record']) void queryClient.invalidateQueries({ queryKey: ['players', uuid, what] });
+        for (const what of ['list', 'person', 'now', 'record', 'addresses', 'advancements', 'kept']) void queryClient.invalidateQueries({ queryKey: ['players', uuid, what] });
     }
 }
 

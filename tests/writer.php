@@ -117,3 +117,17 @@ function levelDat(): string
 {
     return nbt(['Data' => c(['DataVersion' => i(5141), 'LevelName' => t('world'), 'spawn' => c(['dimension' => t('minecraft:overworld'), 'pos' => ints(-48, 70, 112), 'yaw' => f(0.0), 'pitch' => f(0.0)]), 'Version' => c(['Id' => i(5141), 'Name' => t('26.4.1')])])]);
 }
+
+/** What only some actions take, so that a question fails for the right and not for something that is missing. @return array<string, mixed> */
+function extras(string $action): array
+{
+    return ['action' => $action] + match ($action) {
+        'effect', 'cure' => ['effect' => 'speed', 'seconds' => 30, 'level' => 1],
+        'grant', 'revoke' => ['advancement' => 'story/root'],
+        'move' => ['goal' => 'container.9'],
+        'pardon-ip' => ['ip' => '203.0.113.7'],
+        'wipe' => ['parts' => ['statistics']],
+        'unwipe', 'unkeep' => ['copy' => '20261227-095721-1434'],
+        default => [],
+    };
+}

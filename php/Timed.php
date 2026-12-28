@@ -48,6 +48,31 @@ final class Timed
         self::keep($server, ['id' => Names::id($row['uuid'] ?? null), 'name' => $name], $until, $fresh ? (string) $row['created'] : '');
     }
 
+    /** An address is kept beside the names. No name of a Java account can look like one. */
+    private static function isAddress(string $name): bool
+    {
+        return filter_var($name, FILTER_VALIDATE_IP) !== false;
+    }
+
+    /**
+     * Puts our ends to the banned addresses.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    public static function addresses(Server $server, array $rows): array
+    {
+        $ends = $rows === [] ? collect() : DB::table('plrs_bans')->where('server_id', $server->id)->whereNull('uuid')->get()->keyBy('name');
+        foreach ($rows as $n => $row) {
+            $end = $ends[$row['ip']] ?? null;
+            if ($end !== null && self::same($end->created, (int) $end->asked_at, $row['created'])) {
+                $rows[$n]['expires'] = self::date((int) $end->until);
+            }
+        }
+
+        return $rows;
+    }
+
     /** @param  array{id: string|null, name: string|null}  $who */
     public static function forget(Server $server, array $who): void
     {
@@ -151,13 +176,14 @@ final class Timed
         }
         $state = Daemon::server($server)->details()['state'] ?? 'offline';
         if ($state === 'running') {
-            (new Console($server))->run((new Commands(false))->line('unban', (string) ($ban['name'] ?? $row->name)));
+            $game = Game::of($server);
+            (new Console($server))->run(self::isAddress($row->name) ? (new Commands(false, true, 0, $game->plugins))->line('pardon-ip', '', ['ip' => $row->name]) : (new Commands(false))->line('unban', (string) ($ban['name'] ?? $row->name)));
             if (self::row($server, $who) !== null) {
                 return false;
             }
         } elseif ($state === 'offline') {
             $lists = new Lists($server, Game::of($server, true));
-            $lists->change('unban', $who);
+            self::isAddress($row->name) ? $lists->address($row->name, false) : $lists->change('unban', $who);
             if ($lists->started) {
                 return false;
             }
@@ -173,7 +199,12 @@ final class Timed
     /** @param  array{id: string|null, xuid: string|null, name: string|null}  $who @return array<string, mixed>|null */
     private static function row(Server $server, array $who): ?array
     {
-        $rows = Lists::rows((new Files($server))->read('/'.self::FILE, Lists::MOST)) ?? throw new Refused('broken', 409, self::FILE);
+        $address = $who['id'] === null && self::isAddress((string) $who['name']);
+        $file = $address ? Addresses::FILE : self::FILE;
+        $rows = Lists::rows((new Files($server))->read("/$file", Lists::MOST)) ?? throw new Refused('broken', 409, $file);
+        if ($address) {
+            return array_find($rows, fn (array $one): bool => ($one['ip'] ?? null) === $who['name']);
+        }
         $at = Lists::find($rows, $who) ?? Lists::find($rows, ['id' => null] + $who);
 
         return $at === null ? null : $rows[$at];

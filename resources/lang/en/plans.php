@@ -18,5 +18,9 @@ return [
     'actions.protect' => 'Protection and flying',
     'actions.items' => 'Change single things in an inventory',
     'actions.save' => 'Save the worlds now',
+    'actions.effects' => 'Give and take effects',
+    'actions.advancements' => 'Give and take advancements',
+    'actions.addresses' => 'Ban addresses',
+    'actions.wipe' => 'Wipe the data of a person',
     'closing.stays' => 'Everybody stays listed as they are: bans, the whitelist and operators are not changed. Timed bans still end on time.',
 ];

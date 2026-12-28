@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.3.0
+
+- Effects: see which ones somebody has, give any effect with strength and time, take one away or all
+- Advancements: see what somebody reached, give and take one or all. For somebody who is not on, their file is changed
+- Move things in the inventory: drag with the mouse, or press and choose "Move". Two things swap places
+- Banned addresses in a list of their own, also with an end, with a right of its own
+- Begin anew: wipe the inventory, statistics or advancements of one person while they are not on. A copy is kept and can be brought back. With a right of its own
+- The map around somebody and where they last died, with the extension Worlds 1.1
+- The skin as a figure to turn
+- Who came how often: visits, days and time of each person
+- How many are on, above the console and in the list of servers. The owner can switch it off
+- With Insights 1.1: the numbers of players over time, and a link to the busiest hours of the week
+- On a phone, the places of the inventory no longer overlap
+- When the server for names is out of order, faces and skins are simply missing; the panel no longer writes it down as a fault
+- A new world of an old Minecraft version is recognised at once
+
+Subusers get neither of the two new rights by themselves: give them under Users.
+
 ## 1.2.0
 
 A person's page on a Minecraft Java server is now a control desk.

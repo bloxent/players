@@ -20,6 +20,7 @@ export function useDo() {
             const plain = done.why ? t(`why.${done.why}`) : undefined;
             if (done.ok === false && inside) inside(plain ?? (done.said ? `${t('refused')}: ${said?.description}` : t('refused')));
             else if (done.ok === false) toast.error(t('refused'), { ...(plain ? { description: plain } : said), duration: 10_000 });
+            else if (done.ok === null && done.how === 'files') toast.warning(t('half'), { description: plain, duration: 15_000 });
             else if (done.ok === null) toast.info(t(done.how === 'file' ? 'meanwhile' : 'sent'), { description: done.how === 'file' ? t('meanwhile_text') : (plain ?? t('sent_text')), duration: 10_000 });
             else toast.success(done.how === 'file' ? t('written') : t('done'), said);
             return done.ok !== false;
@@ -36,10 +37,10 @@ export function useDo() {
 
 export type Question =
     | { action: 'add'; known: Known }
-    | { action: Exclude<Action, 'whitelist' | 'heal' | 'feed' | 'spawn' | 'place' | 'allow' | 'disallow' | 'unban' | 'protect' | 'fly' | 'save' | 'take' | 'amount' | 'put'>; name: string; id?: string; game: 'java' | 'bedrock'; state: string; level: number; names: string[]; desk: Desk; can: Can; spawn: boolean; here: Spot | null; died: Spot | null; start?: Way };
+    | { action: Exclude<Action, 'whitelist' | 'heal' | 'feed' | 'spawn' | 'place' | 'allow' | 'disallow' | 'unban' | 'protect' | 'fly' | 'save' | 'take' | 'amount' | 'put' | 'move' | 'effect' | 'cure' | 'grant' | 'revoke' | 'ban-ip' | 'pardon-ip' | 'wipe' | 'unwipe' | 'unkeep'>; name: string; id?: string; game: 'java' | 'bedrock'; state: string; level: number; names: string[]; desk: Desk; can: Can; spawn: boolean; here: Spot | null; died: Spot | null; start?: Way };
 type Way = 'place' | 'to' | 'spawn' | 'died';
 
-const lengths: [number, 'hour' | 'day' | 'week', number][] = [[1, 'hour', 1], [6, 'hour', 1], [1, 'day', 24], [3, 'day', 24], [1, 'week', 168], [30, 'day', 24], [90, 'day', 24]];
+export const lengths: [number, 'hour' | 'day' | 'week', number][] = [[1, 'hour', 1], [6, 'hour', 1], [1, 'day', 24], [3, 'day', 24], [1, 'week', 168], [30, 'day', 24], [90, 'day', 24]];
 
 /** A short list to choose from while typing. Any other id works as well. */
 const things = 'diamond,iron_ingot,gold_ingot,emerald,netherite_ingot,coal,redstone,lapis_lazuli,oak_log,oak_planks,cobblestone,stone,dirt,glass,torch,lantern,chest,crafting_table,furnace,white_bed,bread,cooked_beef,golden_carrot,golden_apple,apple,arrow,bow,crossbow,shield,elytra,firework_rocket,ender_pearl,experience_bottle,name_tag,lead,saddle,water_bucket,bucket,diamond_sword,diamond_pickaxe,diamond_axe,diamond_shovel,iron_pickaxe,iron_sword,diamond_helmet,diamond_chestplate,diamond_leggings,diamond_boots,oak_boat,rail,powered_rail,minecart,shulker_box,book,writable_book,compass,clock,map'.split(',');

@@ -12,6 +12,9 @@ use Throwable;
 /** Who is there now. The server list answer is asked first, then the console, then the log; the page says which it was. */
 final class Online
 {
+    /** Seconds within which a machine says that nobody listens there. */
+    public const float QUICK = 0.5;
+
     /** @return array{source: string, count: int, max: int|null, whole: bool, people: list<array{name: string, id: string|null}>} */
     public static function of(Server $server, Game $game, string $state): array
     {
@@ -72,7 +75,7 @@ final class Online
     }
 
     /** @return array{count: int, max: int, people: list<array{name: string, id: string|null}>}|null */
-    private static function ping(Server $server): ?array
+    public static function ping(Server $server, bool $bedrock = false): ?array
     {
         $place = $server->allocation;
         // The addresses come from the administrator of the panel, never from the people of the server.
@@ -82,15 +85,17 @@ final class Online
         if ($known === '') {
             return null;
         }
+        $start = microtime(true);
         foreach ($known === null ? $hosts : array_unique([$known, ...$hosts]) as $host) {
-            if ($found = Ping::ask($host, $place->port)) {
+            if ($found = $bedrock ? Ping::bedrock($host, $place->port) : Ping::ask($host, $place->port)) {
                 Cache::put($key, $host, 3600);
 
                 return $found;
             }
         }
-        // Not reachable from here, or the answer is switched off: do not wait for it again soon.
-        Cache::put($key, '', 300);
+        // Not reachable from here, or the answer is switched off: do not wait for it again soon. A game that is off or just starting says no at once,
+        // and asking it again costs nothing.
+        Cache::put($key, '', microtime(true) - $start < self::QUICK ? 15 : 300);
 
         return null;
     }

@@ -12,6 +12,9 @@ final class History
 {
     private const int PACKED = 40;
 
+    /** For counting over weeks. */
+    private const int MANY = 400;
+
     private const int BYTES = 48_000_000;
 
     private readonly Files $files;
@@ -62,6 +65,47 @@ final class History
         usort($mine, fn (array $a, array $b): int => $b['from'] <=> $a['from']);
 
         return array_slice($mine, 0, 8);
+    }
+
+    /**
+     * How often everybody came in the last days, and for how long. Each log is read once and kept, so what the time does not suffice for comes with
+     * the next look.
+     *
+     * @return array{people: list<array{name: string, visits: int, days: int, seconds: int, last: string}>, from: string|null, whole: bool}
+     */
+    public function regulars(int $days, bool $running): array
+    {
+        $since = gmdate('Y-m-d', time() - $days * 86_400);
+        $logs = array_filter($this->logs(), fn (string $name): bool => $name === 'latest.log' || (self::dayOf($name) ?? '') >= $since, ARRAY_FILTER_USE_KEY);
+        [$visits, $whole] = $this->several($logs, $running, 15, self::MANY);
+
+        return ['people' => self::counted($visits), 'from' => $visits === [] ? null : substr(min(array_column($visits, 'from')), 0, 10), 'whole' => $whole];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $visits
+     * @return list<array{name: string, visits: int, days: int, seconds: int, last: string}> who came most often first
+     */
+    public static function counted(array $visits): array
+    {
+        $all = [];
+        foreach ($visits as $visit) {
+            // Names may be written differently in one log and the next.
+            $one = &$all[strtolower((string) $visit['name'])];
+            $one ??= ['name' => (string) $visit['name'], 'visits' => 0, 'days' => [], 'seconds' => 0, 'last' => ''];
+            $one['visits']++;
+            [$from, $to] = [(int) strtotime("$visit[from] UTC"), (int) strtotime("$visit[to] UTC")];
+            $one['seconds'] += max(0, $to - $from);
+            for ($day = intdiv($from, 86_400), $left = 400; $day <= intdiv($to, 86_400) && $left > 0; $day++, $left--) {
+                $one['days'][$day] = true;
+            }
+            $one['last'] = max($one['last'], (string) $visit['to']);
+            unset($one);
+        }
+        $all = array_map(fn (array $one): array => ['days' => count($one['days'])] + $one, array_values($all));
+        usort($all, fn (array $a, array $b): int => $b['visits'] <=> $a['visits'] ?: $b['seconds'] <=> $a['seconds'] ?: strcasecmp($a['name'], $b['name']));
+
+        return $all;
     }
 
     /**
@@ -144,12 +188,12 @@ final class History
      * @param  array<string, array{size: int, changed: int, folder: bool}>  $logs  newest first
      * @return array{list<array<string, mixed>>, bool}
      */
-    private function several(array $logs, bool $running, int $seconds = 12): array
+    private function several(array $logs, bool $running, int $seconds = 12, int $most = self::PACKED): array
     {
         $until = microtime(true) + $seconds;
-        $whole = count($logs) <= self::PACKED;
+        $whole = count($logs) <= $most;
         $read = [];
-        foreach (array_slice($logs, 0, self::PACKED, true) as $name => $file) {
+        foreach (array_slice($logs, 0, $most, true) as $name => $file) {
             if (microtime(true) > $until) {
                 $whole = false;
                 break;

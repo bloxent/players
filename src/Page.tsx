@@ -3,8 +3,10 @@ import { ChevronRight, Plus } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { keyOf, useUuid, useFaces, useList, usePlace, useReturn, why, type Known, type Person, type Show } from './api';
+import Addresses from './Addresses';
 import { Ask, useDo, type Question } from './Ask';
 import { Face } from './Face';
+import Figures from './Figures';
 import { askHere, hereKey, type Here } from './here';
 import History from './History';
 import Others from './Others';
@@ -42,7 +44,7 @@ export default function Page() {
                     <>
                         <PageHeading title={t('title')} description={known ? t('about') : t('description')} actions={adds && !place.tab ? <Button className='plrs-add' onClick={() => setQuestion({ action: 'add', known })}><span className='plrs-add-text'><Plus aria-hidden />{t('add')}</span></Button> : undefined} />
                         <nav className='plrs-tabs' aria-label={t('title')}>
-                            {([undefined, 'history'] as const).map((tab) => (
+                            {([undefined, 'history', ...(known?.game === 'java' && known.can.ips ? (['addresses'] as const) : [])] as const).map((tab) => (
                                 <PanelLink key={tab ?? 'people'} className='plrs-tab' data-on={place.tab === tab} aria-current={place.tab === tab ? 'page' : undefined} destination={to({ tab })}>
                                     {t(tab ?? 'people')}
                                 </PanelLink>
@@ -56,6 +58,8 @@ export default function Page() {
                             <Problem error={list.error} again={() => void list.refetch()} />
                         ) : !known ? (
                             <Nothing title={t('no_game')} text={t('no_game_text')} />
+                        ) : place.tab === 'addresses' ? (
+                            <Addresses known={known} />
                         ) : (
                             <People known={known} busy={list.isPlaceholderData} />
                         )}
@@ -83,6 +87,7 @@ function People({ known, busy }: { known: Known; busy: boolean }) {
     return (
         <>
             <Now known={known} />
+            <Figures day={known.day} week={known.week} />
             {Object.entries(known.problems).map(([file, reason]) => (
                 <Alert key={file} type='warning' className='plrs-broken'>{t(`file_${reason}`, { file })}</Alert>
             ))}

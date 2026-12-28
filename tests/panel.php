@@ -98,7 +98,7 @@ $own = strtolower(Str::random(6));
 $person = fn (string $name): User => User::query()->forceCreate(['uuid' => (string) Str::uuid(), 'username' => "players-$own-$name", 'email' => "players-$own-$name@example.test", 'name_first' => 'Players', 'name_last' => $name, 'password' => Str::random(60), 'language' => 'en', 'root_admin' => false]);
 [$full, $viewer, $half, $none, $stranger, $alone] = [$person('full'), $person('viewer'), $person('half'), $person('none'), $person('stranger'), $person('alone')];
 $server = app(CreatesServers::class)->create(['name' => "Players test $own", 'description' => '', 'owner_id' => $admin->id, 'egg_id' => Egg::query()->where('name', 'Test game')->value('id'), 'image' => '~byteprint-game:1', 'startup' => 'python /game.py', 'environment' => [],
-    'memory' => 128, 'swap' => 0, 'disk' => 100, 'io' => 500, 'cpu' => 50, 'database_limit' => 0, 'allocation_limit' => 1, 'backup_limit' => 0, 'allocation_id' => Allocation::query()->whereNull('server_id')->where('port', '>', 59000)->orderByDesc('id')->value('id')]);
+    'memory' => 128, 'swap' => 0, 'disk' => 100, 'io' => 500, 'cpu' => 50, 'database_limit' => 0, 'allocation_limit' => 1, 'backup_limit' => 0, 'allocation_id' => Allocation::query()->whereNull('server_id')->orderByDesc('id')->value('id')]);
 $settings = Extensions::settings('players');
 $before = collect(['mojang', 'console', 'strict'])->mapWithKeys(fn (string $key): array => [$key => $settings->get($key)])->all();
 $settings->setMany(['mojang' => true, 'console' => true, 'strict' => true]);
@@ -169,7 +169,7 @@ try {
     $is('nobody does', 401, $ask(null, 'POST', '/do', ['action' => 'ban', 'name' => 'Alma']));
     $is('stranger does', 404, $ask($stranger, 'POST', '/do', ['action' => 'ban', 'name' => 'Alma']));
     foreach (array_keys(Players\Rights::ACTIONS) as $action) {
-        $all = ['action' => $action, 'name' => 'Alma', 'text' => 'x', 'on' => true, 'mode' => 'survival', 'other' => 'Benno', 'item' => 'dirt', 'world' => 'minecraft:overworld', 'x' => 1, 'y' => 70, 'z' => 1, 'amount' => 6, 'unit' => 'levels', 'slot' => 'container.0', 'mark' => str_repeat('0', 16), 'count' => 1];
+        $all = extras($action) + ['name' => 'Alma', 'text' => 'x', 'on' => true, 'mode' => 'survival', 'other' => 'Benno', 'item' => 'dirt', 'world' => 'minecraft:overworld', 'x' => 1, 'y' => 70, 'z' => 1, 'amount' => 6, 'unit' => 'levels', 'slot' => 'container.0', 'mark' => str_repeat('0', 16), 'count' => 1];
         $is("viewer may not $action", 403, $ask($viewer, 'POST', '/do', $all));
         $is("without may not $action", 403, $ask($none, 'POST', '/do', $all));
         $is("half may not $action, files missing", 403, $ask($half, 'POST', '/do', $all));
@@ -334,13 +334,13 @@ try {
         Subuser::query()->where('user_id', $alone->id)->where('server_id', $server->id)->firstOrFail()->forceFill(['permissions' => ['websocket.connect', ...$rights]])->save();
     };
     // The name is one the game does not take, so that whoever may do it changes nothing.
-    $try = fn (string $action): int => $do(['action' => $action, 'name' => 'no name', 'text' => 'x', 'on' => true, 'mode' => 'survival', 'other' => 'Benno', 'item' => 'dirt', 'world' => 'minecraft:overworld', 'x' => 1, 'y' => 70, 'z' => 1, 'amount' => 6, 'unit' => 'levels', 'slot' => 'container.0', 'mark' => str_repeat('0', 16), 'count' => 1], $alone);
+    $try = fn (string $action): int => $do(extras($action) + ['name' => 'no name', 'text' => 'x', 'on' => true, 'mode' => 'survival', 'other' => 'Benno', 'item' => 'dirt', 'world' => 'minecraft:overworld', 'x' => 1, 'y' => 70, 'z' => 1, 'amount' => 6, 'unit' => 'levels', 'slot' => 'container.0', 'mark' => str_repeat('0', 16), 'count' => 1], $alone);
     $matrix = function (string $where, string $needs) use ($settings, $give, $try, $is, $ask, $alone, $reads, $actions, $json): void {
-        $ours = ['ext.players.view', 'ext.players.moderate', 'ext.players.operator', 'ext.players.inventory'];
+        $ours = ['ext.players.view', 'ext.players.moderate', 'ext.players.operator', 'ext.players.inventory', 'ext.players.addresses', 'ext.players.wipe'];
         foreach ([true, false] as $strict) {
             $settings->setMany(['strict' => $strict]);
             $mode = $where.($strict ? ', strict' : ', not strict');
-            foreach ([...$ours, 'file.read-content', 'file.update', 'control.console'] as $right) {
+            foreach ([...$ours, 'file.read-content', 'file.update', 'file.delete', 'control.console'] as $right) {
                 $give([$right]);
                 $sees = ! $strict && $right === 'ext.players.view';
                 foreach ($reads as $path => $with) {
@@ -351,24 +351,26 @@ try {
                 }
             }
             // Everything but seeing.
-            $give([...array_slice($ours, 1), 'file.read-content', 'file.update', 'control.console']);
+            $give([...array_slice($ours, 1), 'file.read-content', 'file.update', 'file.delete', 'control.console']);
             foreach ($reads as $path => $with) {
                 $is("$mode: without view $path", 403, $ask($alone, 'GET', $path, $with));
             }
             foreach ($actions as $action => $_) {
                 $is("$mode: without view $action", 403, $try($action));
             }
-            foreach (['moderate', 'operator', 'inventory'] as $right) {
-                $give(['ext.players.view', "ext.players.$right", ...($strict ? ['file.read-content', $needs] : [])]);
+            foreach (['moderate', 'operator', 'inventory', 'addresses', 'wipe'] as $right) {
+                $panels = $right === 'wipe' ? 'file.delete' : $needs;
+                $give(['ext.players.view', "ext.players.$right", ...($strict ? ['file.read-content', $panels] : [])]);
                 $is("$mode: view and $right sees", 200, $ask($alone, 'GET', ''));
-                $is("$mode: view and $right can", ['items' => $right === 'inventory', 'moderate' => $right === 'moderate', 'operator' => $right === 'operator', 'inventory' => $right === 'inventory'], Illuminate\Support\Arr::only((array) $json('can'), ['items', 'moderate', 'operator', 'inventory']));
+                $is("$mode: view and $right can", ['items' => $right === 'inventory', 'moderate' => $right === 'moderate', 'operator' => $right === 'operator', 'inventory' => $right === 'inventory', 'addresses' => $right === 'addresses', 'wipe' => $right === 'wipe'], Illuminate\Support\Arr::only((array) $json('can'), ['items', 'moderate', 'operator', 'inventory', 'addresses', 'wipe']));
                 $ask($alone, 'GET', '/person', ['who' => 'Alma']);
                 $is("$mode: view and $right items", $right === 'inventory', $json('body.hotbar') !== null);
                 foreach ($actions as $action => $wanted) {
-                    $is("$mode: view and $right $action", $wanted === $right, $try($action) !== 403);
+                    // Whoever is not on has their advancements changed in a file, and that is another right of the panel.
+                    $is("$mode: view and $right $action", $wanted === $right && ! ($action === 'revoke' && $strict && $needs !== 'file.update'), $try($action) !== 403);
                 }
                 if ($strict) {
-                    $give(['ext.players.view', "ext.players.$right", 'file.read-content', $needs === 'file.update' ? 'control.console' : 'file.update']);
+                    $give(['ext.players.view', "ext.players.$right", 'file.read-content', $panels === 'file.update' ? 'control.console' : 'file.update']);
                     foreach ($actions as $action => $_) {
                         $is("$mode: $right with the wrong right of the panel $action", 403, $try($action));
                     }
@@ -523,6 +525,11 @@ try {
     $daemon->power('start');
     $is('runs again', true, $state('running'));
     sleep(4);
+    $fresh();
+    $ask($full, 'GET', '');
+    $is('three on, said by the game itself soon after its start', [3, 'ping'], [$json('online.count'), $json('online.source')]);
+    // From here on it does not answer that question, so the console is asked.
+    Cache::put("players:$server->uuid:address:$server->allocation_id", '', 3600);
     $fresh();
     $ask($full, 'GET', '');
     $is('three on', [3, 'console', true], [$json('online.count'), $json('online.source'), $json('online.whole')]);

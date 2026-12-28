@@ -22,6 +22,10 @@ final class Answers
         // The lists: nothing changed, because it was so before.
         'already' => '/^(?:Nothing changed\.|Could not op \(already op|Player is already whitelisted|Player is not whitelisted|Player (?:already|not) in (?:allowlist|whitelist))/',
         'nobody' => '/^That player does not exist/',
+        'address' => '/^(?:Invalid IP address|You have entered an invalid IP address)/',
+        // Before 1.13 the game says it in these words, since then with the name of the advancement in between.
+        'has_it' => '/^(?:Couldn.t grant|Failed to grant|There are no new advancements)/', 'has_it_not' => '/^(?:Couldn.t revoke|Failed to revoke|There are no advancements)/',
+        'advancement' => '/^(?:Unknown advancement|No advancement was found|Can.t find advancement)/', 'effect' => '/^(?:Unknown effect|There is no such mob effect|Can.t find element .*mob_effect)/',
         'much' => '/^(?:Can.t (?:give more than|replace)|Item .* cannot be stacked|.* can only stack up to|Stack size|Invalid (?:item count|stack size)|Value must be within range|The number you have entered)/i',
         'version' => '/^(?:Unknown (?:or incomplete )?command|Incorrect argument for command|Unknown function|Expected |Failed to parse|Syntax error|Usage: )/',
     ];
@@ -47,6 +51,9 @@ final class Answers
         'allow' => '/^(?:Added NAME to the (?:whitelist|allowlist)|Player added to (?:allowlist|whitelist))/', 'disallow' => '/^(?:Removed NAME from the (?:whitelist|allowlist)|Player removed from (?:allowlist|whitelist))/',
         'op' => '/^(?:Made NAME a server operator|Opped:? NAME)/', 'deop' => '/^(?:Made NAME no longer a server operator|De-opped:? NAME)/',
         'whitelist' => '/^(?:Whitelist is (?:now|already) turned|Turned (?:on|off) the whitelist)/',
+        'effect' => '/^(?:Applied effect .+ to NAME|Given .+ \(ID \d+\) .*to NAME|Gave .+ \* \d+ to NAME for )/', 'cure' => '/^(?:Removed (?:effect .+|every effect) from NAME|Took .+ from NAME)/',
+        'grant' => '/^Granted (?:the (?:entire )?|every |\d+ )?advancements? .*to NAME/', 'revoke' => '/^Revoked (?:the (?:entire )?|every |\d+ )?advancements? .*from NAME/',
+        'ban-ip' => '/^Banned IP (?:address )?\d+\.\d+\.\d+\.\d+/', 'pardon-ip' => '/^Unbanned IP (?:address )?\d+\.\d+\.\d+\.\d+/',
         'mode' => '/^(?:Set NAME(?:\'s)? game ?mode|Set game ?mode .* for NAME|Changed NAME\'s game ?mode)/i',
     ];
 

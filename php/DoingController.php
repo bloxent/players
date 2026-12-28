@@ -6,6 +6,7 @@ namespace Players;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
 use Players\Others\OthersController;
 use Players\Others\Profiles;
@@ -18,10 +19,13 @@ use Pterodactyl\Models\Server;
 /** Everything that changes something: by a command while the server runs, in its files while it is off. */
 final class DoingController
 {
-    private const array IN_FILES = ['ban', 'unban', 'allow', 'disallow', 'whitelist', 'op', 'deop'];
+    private const array IN_FILES = ['ban', 'unban', 'allow', 'disallow', 'whitelist', 'op', 'deop', 'ban-ip', 'pardon-ip'];
+
+    /** What somebody has in the world. The server may run, the person must not be on. */
+    private const array OF_FILES = ['wipe', 'unwipe', 'unkeep'];
 
     /** What Talk and Answers follow to the end: done is only said when the server's own words say so. */
-    private const array CHECKED = ['place', 'damage', 'starve', 'kill', 'xp', 'protect', 'fly', 'save', 'take', 'amount', 'put'];
+    private const array CHECKED = ['place', 'damage', 'starve', 'kill', 'xp', 'protect', 'fly', 'save', 'take', 'amount', 'put', 'move', 'effect', 'cure', 'grant', 'revoke', 'ban-ip', 'pardon-ip'];
 
     /** These too, where the version is known: before, whatever the server happened to say next could be taken for the answer. */
     private const array ANSWERED = ['message', 'heal', 'feed', 'give', 'clear', 'mode', 'to', 'spawn', 'kick', 'ban', 'unban', 'allow', 'disallow', 'op', 'deop', 'whitelist'];
@@ -35,11 +39,15 @@ final class DoingController
         }
         $asked = $request->validate([
             'action' => ['required', 'string', Rule::in(array_keys(Rights::ACTIONS))],
-            'name' => ['exclude_if:action,whitelist', 'exclude_if:action,save', 'required', 'string', 'max:64'],
+            'name' => ['exclude_if:action,whitelist', 'exclude_if:action,save', 'exclude_if:action,pardon-ip', 'exclude_with:ip', 'required', 'string', 'max:64'],
+            'ip' => ['required_if:action,pardon-ip', 'prohibited_unless:action,ban-ip,pardon-ip', 'string', 'max:60'],
             'id' => 'nullable|string|max:36',
             'text' => 'nullable|string|max:1000',
             'on' => 'required_if:action,whitelist,protect,fly|boolean',
-            'level' => 'nullable|integer|between:1,4',
+            'level' => ['nullable', 'integer', $request->input('action') === 'effect' ? 'between:1,256' : 'between:1,4'],
+            'seconds' => 'nullable|integer|between:0,1000000',
+            'effect' => 'required_if:action,effect,cure|string|max:200',
+            'advancement' => 'required_if:action,grant,revoke|string|max:200',
             'hours' => 'nullable|integer|between:1,8760',
             'mode' => ['required_if:action,mode', Rule::in(Commands::MODES)],
             'other' => 'required_if:action,to|string|max:64',
@@ -49,8 +57,11 @@ final class DoingController
             'x' => 'required_if:action,place|numeric', 'y' => 'required_if:action,place|numeric', 'z' => 'required_if:action,place|numeric',
             'amount' => 'required_if:action,damage,xp|integer|between:-100000,100000',
             'unit' => ['required_if:action,xp', Rule::in(['levels', 'points'])],
-            'slot' => 'required_if:action,take,amount,put|string|max:20',
-            'mark' => 'required_if:action,take,amount|string|size:16',
+            'slot' => 'required_if:action,take,amount,put,move|string|max:20',
+            'mark' => 'required_if:action,take,amount,move|string|size:16',
+            'goal' => 'required_if:action,move|string|max:20', 'goal_mark' => 'nullable|string|size:16',
+            'parts' => 'required_if:action,wipe|array|min:1|max:3', 'parts.*' => ['string', 'distinct', Rule::in(array_keys(Kept::PARTS))],
+            'copy' => 'required_if:action,unwipe,unkeep|string|max:40',
         ]);
         $user = $request->user();
         $this->until = null;
@@ -64,12 +75,19 @@ final class DoingController
                 throw new Refused('no_game');
             }
             $state = Daemon::server($server)->details()['state'] ?? 'offline';
-            abort_unless(Rights::may($user, $server, Rights::ACTIONS[$asked['action']], $state === 'offline' ? 'file.update' : 'control.console'), 403);
-            $answer = match ($state) {
-                'running' => $this->command($server, $game, $asked),
-                'offline' => $this->file($server, $game, $asked),
+            abort_unless(Rights::may($user, $server, Rights::ACTIONS[$asked['action']], Rights::panel(Rights::ACTIONS[$asked['action']], $state)), 403);
+            $asked['action'] === 'revoke' && $asked['advancement'] !== '*' && Commands::thing($asked['advancement'], 'advancement');
+            $answer = match (true) {
+                in_array($asked['action'], self::OF_FILES, true) => $this->kept($server, $game, $asked),
+                $asked['action'] === 'revoke' && in_array($state, ['running', 'offline'], true) && ! $this->isOn($server, $game, $state, (string) $asked['name']) => $this->unlearn($server, $game, $asked, $state === 'offline' || Rights::may($user, $server, 'moderate', 'file.update')),
+                $state === 'running' => $this->command($server, $game, $asked),
+                $state === 'offline' => $this->file($server, $game, $asked),
                 default => throw new Refused('between'),
             };
+            // They left a moment ago, which the list of who is on did not know yet.
+            if ($asked['action'] === 'revoke' && $state === 'running' && ($answer['why'] ?? null) === 'left' && Rights::may($user, $server, 'moderate', 'file.update')) {
+                $answer = $this->unlearn($server, $game, $asked, true);
+            }
         } catch (Refused $problem) {
             return new JsonResponse(['stop' => $problem->getMessage(), 'about' => $problem->about, 'message' => "Not done: {$problem->getMessage()}"], $problem->status);
         } catch (DaemonConnectionException $problem) {
@@ -78,7 +96,7 @@ final class DoingController
             return new JsonResponse(['stop' => 'node', 'about' => '', 'message' => 'Not done: node'], 502);
         } finally {
             // Asking who is on takes a while, and only these two change it.
-            People::forget($server, in_array($asked['action'], ['kick', 'ban'], true));
+            People::forget($server, in_array($asked['action'], ['kick', 'ban', 'ban-ip'], true));
             isset($asked['name']) && Live::forget($server, $asked['name']);
         }
         if ($answer['ok'] !== false) {
@@ -106,7 +124,7 @@ final class DoingController
             throw new Refused('space', 422);
         }
         $start = $game->start($server);
-        $asked['on'] = (bool) ($asked['on'] ?? false);
+        $asked['on'] = (bool) ($asked['on'] ?? $asked['action'] === 'effect');
         if (in_array($asked['action'], self::CHECKED, true) || in_array($asked['action'], self::ANSWERED, true) && ! $game->bedrock() && ($start['version'] > 0 || ! $start['modern'])) {
             $answer = $this->checked($server, $game, $start, $asked);
         } else {
@@ -116,6 +134,9 @@ final class DoingController
             if ($answer['ok'] === false && ($why = Answers::why((string) $answer['said'])) !== null) {
                 $answer += ['why' => $why];
             }
+        }
+        if ($asked['action'] === 'ban-ip' || $asked['action'] === 'pardon-ip') {
+            $this->timeAddress($server, $asked, $answer);
         }
         // While nobody knows whether it went through, the end stays: a ban that is gone by then is simply crossed off.
         if ($answer['ok'] === true && $asked['action'] === 'unban') {
@@ -156,6 +177,13 @@ final class DoingController
             return ['how' => 'command'] + ($answer['ok'] === null ? ['why' => 'silent'] + $answer : $answer);
         }
         $talk = new Talk($server, $start['version']);
+        if ($action === 'move') {
+            Names::fits($name, false) || throw new Refused('name', 422);
+            $answer = (new Hand($talk, $commands, $start['version'], $name))->move(Slot::of($asked['slot'], $start['version']), Slot::of($asked['goal'], $start['version']), $asked['mark'], $asked['goal_mark'] ?? null);
+            $asked['item'] = (string) ($answer['thing']['id'] ?? '');
+
+            return ['how' => 'command'] + array_diff_key($answer, ['thing' => 1]);
+        }
         if (in_array($action, ['take', 'amount', 'put'], true)) {
             Names::fits($name, false) || throw new Refused('name', 422);
             $answer = (new Hand($talk, $commands, $start['version'], $name))->do($action, Slot::of($asked['slot'], $start['version']), $asked['mark'] ?? null, $asked['item'] ?? null, (int) ($asked['count'] ?? 1),
@@ -187,6 +215,10 @@ final class DoingController
         }
         if ($answer['ok'] === null) {
             return ['how' => 'command', 'why' => 'silent'] + $answer;
+        }
+        if ($answer['ok'] && in_array($action, ['grant', 'revoke'], true)) {
+            $id = PlayersController::pick(PlayersController::together(People::of($server, $game)['people'], Online::known($server)['people'] ?? [], false), $name)['id'] ?? null;
+            $id === null || (new Advances($server, $game, $id))->done($asked['advancement'] === '*' ? '*' : Commands::thing($asked['advancement'], 'advancement'), $action === 'grant');
         }
         if ($looks && $answer['ok']) {
             // An effect only works from the next moment of the game on, so then the second look is a question of its own.
@@ -239,7 +271,13 @@ final class DoingController
             throw new Refused('offline');
         }
         $lists = new Lists($server, $game);
-        if ($asked['action'] === 'whitelist') {
+        if ($asked['action'] === 'ban-ip' || $asked['action'] === 'pardon-ip') {
+            // Nobody is there whose address the server could look at.
+            $ip = Commands::address($asked['ip'] ?? throw new Refused('address_name', 422));
+            $until = $asked['action'] === 'ban-ip' && isset($asked['hours']) ? $this->until($asked) : null;
+            $lists->address($ip, $asked['action'] === 'ban-ip', Names::line((string) ($asked['text'] ?? '')), $until);
+            $until === null ? Timed::forget($server, ['id' => null, 'name' => $ip]) : Timed::keep($server, ['id' => null, 'name' => $ip], $until, $lists->created);
+        } elseif ($asked['action'] === 'whitelist') {
             $lists->allowlist((bool) $asked['on']);
         } else {
             $who = $this->who($server, $game, $lists, $asked);
@@ -254,6 +292,79 @@ final class DoingController
         }
 
         return ['how' => 'file', 'ok' => $lists->started ? null : true, 'said' => null];
+    }
+
+    /**
+     * The end of a ban of an address. Banned by name, the address stands in the answer of the server.
+     *
+     * @param  array<string, mixed>  $asked
+     * @param  array{ok: bool|null, said: string|null, ...}  $answer
+     */
+    private function timeAddress(Server $server, array $asked, array $answer): void
+    {
+        $ip = $asked['ip'] ?? (preg_match('/\b\d{1,3}(?:\.\d{1,3}){3}\b/', (string) $answer['said'], $found) === 1 ? $found[0] : null);
+        if ($ip === null || $answer['ok'] === false) {
+            return;
+        }
+        if ($asked['action'] === 'ban-ip' && isset($asked['hours'])) {
+            Timed::after($server, $ip, $this->until($asked));
+        } elseif ($answer['ok'] === true) {
+            Timed::forget($server, ['id' => null, 'name' => $ip]);
+        }
+    }
+
+    /** Whether somebody is on. When the server cannot say it for certain, the files are not touched either: Away looks again. */
+    private function isOn(Server $server, Game $game, string $state, string $name): bool
+    {
+        // A name the game cannot have is not on, and nobody is asked about it.
+        return $state === 'running' && Names::fits($name, $game->bedrock()) && array_any(Online::of($server, $game, $state)['people'], fn (array $one): bool => strcasecmp($one['name'], $name) === 0);
+    }
+
+    /**
+     * Takes advancements away from somebody who is not on, in their file.
+     *
+     * @param  array<string, mixed>  $asked
+     * @return array{how: string, ok: bool|null, said: null, why?: string}
+     */
+    private function unlearn(Server $server, Game $game, array $asked, bool $may): array
+    {
+        $may || abort(403);
+        $game->bedrock() && throw new Refused('bedrock', 422);
+        $person = $this->known($server, $game, $asked);
+        $id = $asked['advancement'] === '*' ? '*' : Commands::thing($asked['advancement'], 'advancement');
+        $stayed = (new Advances($server, $game, $person['id']))->revoke($id, new Away($server, $game, $person['id'], $person['name']));
+
+        return ['how' => 'files', 'ok' => $stayed ? true : null, 'said' => null] + ($stayed ? [] : ['why' => 'came']);
+    }
+
+    /**
+     * Puts away what somebody has, brings it back, or deletes a copy for good.
+     *
+     * @param  array<string, mixed>  $asked
+     * @return array{how: string, ok: bool|null, said: null, why?: string}
+     */
+    private function kept(Server $server, Game $game, array $asked): array
+    {
+        $game->bedrock() && throw new Refused('bedrock', 422);
+        $person = $this->known($server, $game, $asked);
+        $kept = new Kept($server, $game, $person['id'], $person['name']);
+        if ($asked['action'] === 'unkeep') {
+            $kept->forget($asked['copy']);
+
+            return ['how' => 'files', 'ok' => true, 'said' => null];
+        }
+        $stayed = $asked['action'] === 'wipe' ? $kept->wipe($asked['parts']) : $kept->back($asked['copy']);
+        Cache::forget("players:$server->uuid:advances:$person[id]");
+
+        return ['how' => 'files', 'ok' => $stayed ? true : null, 'said' => null] + ($stayed ? [] : ['why' => 'came']);
+    }
+
+    /** @param  array<string, mixed>  $asked @return array{id: string, name: string|null, ...} */
+    private function known(Server $server, Game $game, array $asked): array
+    {
+        $person = PlayersController::pick(People::of($server, $game)['people'], (string) ($asked['id'] ?? $asked['name'])) ?? throw new Refused('gone', 404);
+
+        return ['id' => $person['id'] ?? throw new Refused('id_unknown')] + $person;
     }
 
     /** @param  array<string, mixed>  $asked */
@@ -299,9 +410,16 @@ final class DoingController
         $action = in_array($asked['action'], ['whitelist', 'protect', 'fly'], true) ? $asked['action'].($asked['on'] ? '-on' : '-off') : $asked['action'];
         $facts = array_filter(['name' => $asked['name'] ?? $asked['id'] ?? null, 'text' => $asked['text'] ?? null, 'mode' => $asked['mode'] ?? null, 'other' => $asked['other'] ?? null,
             'item' => $asked['item'] ?? null, 'count' => in_array($action, ['give', 'take', 'amount', 'put'], true) ? (string) ($asked['count'] ?? 1) : null, 'level' => $asked['level'] ?? null,
-            'place' => $action === 'place' ? trim(($asked['world'] ?? '')." $asked[x] $asked[y] $asked[z]") : null, 'amount' => isset($asked['amount']) ? (string) $asked['amount'] : null, 'unit' => $asked['unit'] ?? null], fn (mixed $value): bool => $value !== null && $value !== '');
+            'place' => $action === 'place' ? trim(($asked['world'] ?? '')." $asked[x] $asked[y] $asked[z]") : null, 'amount' => isset($asked['amount']) ? (string) $asked['amount'] : null, 'unit' => $asked['unit'] ?? null,
+            // The log is read by people who may not see addresses.
+            'ip' => isset($asked['ip']) ? preg_replace('/\d+$/', 'x', $asked['ip']) : null, 'effect' => $asked['effect'] ?? null, 'advancement' => $asked['advancement'] ?? null, 'parts' => isset($asked['parts']) ? implode(', ', $asked['parts']) : null], fn (mixed $value): bool => $value !== null && $value !== '');
+        if (in_array($action, ['cure', 'grant', 'revoke'], true) && ($asked[$action === 'cure' ? 'effect' : 'advancement'] ?? null) === '*') {
+            $action .= '-all';
+        } elseif ($action === 'ban-ip' && ! isset($facts['ip'])) {
+            $action = 'ban-ip-of';
+        }
         if ($this->until !== null) {
-            $action = 'ban-until';
+            $action = $asked['action'] === 'ban' ? 'ban-until' : "$action-until";
             $facts['until'] = gmdate('Y-m-d H:i', $this->until).' UTC';
         }
         Activity::event("server:players.$action".($doubt === null ? '' : "-$doubt"))->subject($server)->property($facts)->log();
@@ -309,7 +427,7 @@ final class DoingController
         if (isset($facts['name'])) {
             $name = (string) $facts['name'];
             $id = Names::id($asked['id'] ?? null);
-            Store::add($server, request()->user(), Store::who(null, $name), $name, $id, in_array($asked['action'], ['protect', 'fly'], true) ? strtr($action, '-', '_') : $asked['action'], self::told($asked, $facts), $asked['action'] === 'ban' ? $this->until : null);
+            Store::add($server, request()->user(), Store::who(null, $name), $name, $id, in_array($asked['action'], ['protect', 'fly'], true) ? strtr($action, '-', '_') : $asked['action'], self::told($asked, $facts), in_array($asked['action'], ['ban', 'ban-ip'], true) ? $this->until : null);
         }
     }
 
@@ -320,6 +438,10 @@ final class DoingController
             'place' => (string) $facts['place'],
             'damage' => (string) $facts['amount'],
             'xp' => sprintf('%+d %s', $asked['amount'], $asked['unit']),
+            'move' => (string) ($facts['item'] ?? ''),
+            'effect' => "$asked[effect] ".($asked['level'] ?? 1),
+            'cure' => $asked['effect'] === '*' ? '' : (string) $asked['effect'],
+            'grant', 'revoke' => $asked['advancement'] === '*' ? '' : (string) $asked['advancement'],
             'take', 'amount', 'put', 'give' => ($facts['item'] ?? '').' '.($facts['count'] ?? ''),
             default => (string) ($asked['text'] ?? ''),
         };

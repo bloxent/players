@@ -141,6 +141,110 @@ final class Hand
         return ['ok' => false, 'said' => $no ?? $line, 'why' => $no === null ? 'much' : Answers::why($no)];
     }
 
+    /**
+     * Moves a thing to another place, or lets two change places. A command can only copy, so a move is a copy and then a removal, sent together, each
+     * only while everything still lies as it was seen. Two that change places need an empty place in between. What broke off half way is taken back,
+     * always so that nothing is lost: at worst something is there twice, and then the answer says so.
+     *
+     * @param  string|null  $goal  the mark of what lies at the other place; null for an empty one
+     * @return array{ok: bool|null, said: string|null, why: string|null, thing?: array<string, mixed>|null}
+     */
+    public function move(Slot $from, Slot $to, string $mark, ?string $goal): array
+    {
+        if ($this->version < 2724) {
+            throw new Refused('move_old', 422);
+        }
+        if ($from->name === $to->name) {
+            throw new Refused('input', 422);
+        }
+        [$thing, $other, $free] = $this->both($from, $to, $goal !== null);
+        if ($thing === null || Items::mark($thing) !== $mark || ($other === null ? null : Items::mark($other)) !== $goal) {
+            return ['ok' => false, 'said' => null, 'why' => 'moved'];
+        }
+        $a = $this->facts($thing);
+        $b = $other === null ? null : $this->facts($other);
+        if ($b !== null && $free === null) {
+            return ['ok' => false, 'said' => null, 'why' => 'full'];
+        }
+        $if = fn (Slot $slot, ?array $what): string => ($what === null ? 'unless' : 'if')." entity @a[name=$this->name,nbt={$slot->holds($what)}]";
+        $copy = fn (Slot $into, Slot $of): string => "item replace entity $this->name {$into->command()} from entity $this->name {$of->command()}";
+        $clear = fn (Slot $slot): string => "item replace entity $this->name {$slot->command()} with minecraft:air";
+        $steps = $b === null || $free === null
+            ? [[[$if($from, $a), $if($to, null)], $copy($to, $from)], [[$if($from, $a), $if($to, $a)], $clear($from)]]
+            : [[[$if($from, $a), $if($to, $b), $if($free, null)], $copy($free, $to)], [[$if($free, $b), $if($from, $a), $if($to, $b)], $copy($to, $from)],
+                [[$if($free, $b), $if($to, $a), $if($from, $a)], $copy($from, $free)], [[$if($free, $b), $if($from, $b), $if($to, $a)], $clear($free)]];
+        $line = fn (array $step): string => $this->commands->own('execute '.implode(' ', $step[0]).' run '.$this->commands->own($step[1]));
+        $said = $this->talk->say(array_map($line, $steps));
+        if ($said === null) {
+            return ['ok' => null, 'said' => null, 'why' => 'slow', 'thing' => $thing];
+        }
+        $done = array_values(array_filter($said, self::placed(...)));
+        if (count($done) === count($steps)) {
+            return ['ok' => true, 'said' => mb_substr($done[0], 0, 300), 'why' => null, 'thing' => $thing];
+        }
+        $no = array_find($said, fn (string $one): bool => Answers::why($one) !== null);
+        if ($done === []) {
+            return ['ok' => false, 'said' => $no === null ? null : mb_substr($no, 0, 300), 'why' => $no === null ? 'moved' : Answers::why($no)];
+        }
+        // Half way. Everything is still there at least once: only the copies go, and what was written over comes back out of the place in between.
+        $undo = match (true) {
+            $b === null || $free === null => [[[$if($to, $a)], $clear($to)]],
+            count($done) === 1 => [[[$if($free, $b), $if($to, $b)], $clear($free)]],
+            count($done) === 2 => [[[$if($free, $b), $if($to, $a)], $copy($to, $free)], [[$if($free, $b), $if($to, $b)], $clear($free)]],
+            default => [[[$if($free, $b), $if($from, $b)], $clear($free)]],
+        };
+        $back = $this->talk->say(array_map($line, $undo));
+        $whole = $back !== null && count(array_filter($back, self::placed(...))) === count($undo);
+
+        return ['ok' => $whole ? count($done) === 3 : null, 'said' => null, 'why' => $whole ? (count($done) === 3 ? null : 'moved') : 'twice', 'thing' => $thing];
+    }
+
+    private static function placed(string $line): bool
+    {
+        return preg_match('/^Replaced a? ?slot/', $line) === 1;
+    }
+
+    /**
+     * What lies at two places now, and one that is empty when it is needed.
+     *
+     * @return array{array<string, mixed>|null, array<string, mixed>|null, Slot|null}
+     */
+    private function both(Slot $from, Slot $to, bool $needs): array
+    {
+        $ask = fn (string $path): string => $this->commands->own("data get entity $this->name $path");
+        $said = $this->talk->say([$ask($from->path()), $ask($to->path()), ...($needs ? [$ask('Inventory')] : [])]);
+        if ($said === null) {
+            throw new Refused('slow', 504);
+        }
+        if (Answers::left($said)) {
+            throw new Refused('left');
+        }
+        $answer = Answers::values($said);
+        if (count($answer) !== ($needs ? 3 : 2)) {
+            throw new Refused('unclear', 502);
+        }
+        try {
+            $found = array_map(fn (string $line): mixed => Answers::value($line, $this->name), $answer);
+        } catch (RuntimeException) {
+            throw new Refused('unclear', 502);
+        }
+        foreach ([$found[0], $found[1]] as $stack) {
+            if ($stack !== null && (! is_array($stack) || ! is_string($stack['id'] ?? null))) {
+                throw new Refused('unclear', 502);
+            }
+        }
+        $free = null;
+        if ($needs) {
+            is_array($found[2]) || throw new Refused('unclear', 502);
+            $used = array_map(fn (mixed $one): mixed => is_array($one) ? ($one['Slot'] ?? null) : null, $found[2]);
+            // From the far end of the pack: the hot bar is what people look at.
+            $at = array_find(range(35, 0), fn (int $n): bool => ! in_array($n, $used, true));
+            $free = $at === null ? null : Slot::of("container.$at", $this->version);
+        }
+
+        return [$found[0], $found[1], $free];
+    }
+
     /** @param  list<string>  $said */
     private static function found(array $said): ?bool
     {

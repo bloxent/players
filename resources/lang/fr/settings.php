@@ -16,4 +16,8 @@ return [
     'strict_help' => 'Activé : un sous-utilisateur doit aussi avoir le droit de la console ou des fichiers. Désactivé : les droits de Joueurs suffisent, un assistant peut modérer sans toute la console.',
     'profiles' => 'Vos propres jeux',
     'profiles_help' => 'Une liste JSON de profils pour les jeux que l\'extension ne connaît pas, ou pour en remplacer un. Seule la console est utilisée. Voir le README. Chaque profil demande id, name, way (console), match et actions ; list est facultatif. Avec Plans, un egg que Plans ne reconnaît pas reste fermé tant que vous ne l’ouvrez pas : Administration, Plans, Eggs.',
+    'right_addresses' => 'Voir, ajouter et lever les bannissements d\'adresses. Une adresse peut servir à plusieurs personnes. Modifier nécessite aussi le droit d\'utiliser la console, ou de modifier les fichiers quand le serveur est arrêté.',
+    'right_wipe' => 'Effacer ce qu\'une personne a dans le monde, le rétablir et supprimer les copies. Nécessite aussi le droit de supprimer des fichiers.',
+    'strip' => 'Afficher le nombre de présents sur d\'autres pages',
+    'strip_help' => 'Au-dessus de la console et dans la liste des serveurs. Une question par minute tant que la page est ouverte, et rien n\'est jamais écrit dans une console. Désactivé : seulement sur la page Joueurs.',
 ];

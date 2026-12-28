@@ -16,4 +16,8 @@ return [
     'strict_help' => 'On: a subuser also needs the right for the console or the files. Off: the rights of Players are enough, so a helper can moderate without the whole console.',
     'profiles' => 'Your own games',
     'profiles_help' => 'A JSON list of profiles for games this extension does not know, or to replace one. Only the console is used. See the README. Each profile needs id, name, way (console), match and actions; list is optional. With Plans installed, an egg Plans does not recognise stays closed until you open it: Admin, Plans, Eggs.',
+    'right_addresses' => 'See, add and lift bans of addresses. Many people can share one address. Changing also needs the right to use the console, or to change files while the server is off.',
+    'right_wipe' => 'Wipe what a person has in the world, bring it back, and delete the copies. Also needs the right to delete files.',
+    'strip' => 'Show how many are on in other pages',
+    'strip_help' => 'Above the console and in the list of servers. It asks once a minute while such a page is open, and never writes into a console. Off: only on the Players page.',
 ];

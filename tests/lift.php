@@ -70,7 +70,7 @@ $node = function (string $kind, int $port): int {
 $own = strtolower(Str::random(6));
 $admin = User::query()->where('username', 'admin')->firstOrFail();
 $real = app(CreatesServers::class)->create(['name' => "Players lift $own", 'description' => '', 'owner_id' => $admin->id, 'egg_id' => Egg::query()->where('name', 'Test game')->value('id'), 'image' => '~byteprint-game:1', 'startup' => 'python /game.py', 'environment' => [],
-    'memory' => 128, 'swap' => 0, 'disk' => 100, 'io' => 500, 'cpu' => 50, 'database_limit' => 0, 'allocation_limit' => 1, 'backup_limit' => 0, 'allocation_id' => Allocation::query()->whereNull('server_id')->where('port', '>', 59000)->orderByDesc('id')->value('id')]);
+    'memory' => 128, 'swap' => 0, 'disk' => 100, 'io' => 500, 'cpu' => 50, 'database_limit' => 0, 'allocation_limit' => 1, 'backup_limit' => 0, 'allocation_id' => Allocation::query()->whereNull('server_id')->orderByDesc('id')->value('id')]);
 $children = $nodes = $servers = [];
 try {
     for ($wait = 0; $wait < 60 && $real->fresh()->status !== null; $wait++) {

@@ -36,6 +36,22 @@ $done = [
     'take' => 'A retiré :count de :item à :name',
     'amount' => 'A changé le nombre de :item de :name en :count',
     'put' => 'A mis :count de :item dans l\'inventaire de :name',
+    'move' => 'A déplacé :item dans l\'inventaire de :name',
+    'effect' => 'A donné l\'effet :effect à :name',
+    'cure' => 'A retiré l\'effet :effect à :name',
+    'cure-all' => 'A retiré tous les effets de :name',
+    'grant' => 'A donné le progrès :advancement à :name',
+    'grant-all' => 'A donné tous les progrès à :name',
+    'revoke' => 'A retiré le progrès :advancement à :name',
+    'revoke-all' => 'A retiré tous les progrès de :name',
+    'ban-ip' => 'A banni l\'adresse :ip',
+    'ban-ip-until' => 'A banni l\'adresse :ip jusqu\'au :until',
+    'ban-ip-of' => 'A banni l\'adresse de :name',
+    'ban-ip-of-until' => 'A banni l\'adresse de :name jusqu\'au :until',
+    'pardon-ip' => 'A levé le bannissement de l\'adresse :ip',
+    'wipe' => 'A effacé les données de :name',
+    'unwipe' => 'A rétabli les données de :name',
+    'unkeep' => 'A supprimé une copie des données de :name',
 ];
 
 // The same sentences for what nobody confirmed.

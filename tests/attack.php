@@ -22,6 +22,7 @@ use Pterodactyl\Models\Subuser;
 use Pterodactyl\Models\User;
 
 require '/app/vendor/autoload.php';
+require __DIR__.'/writer.php';
 $app = require '/app/bootstrap/app.php';
 $kernel = $app->make(Kernel::class);
 $kernel->bootstrap();
@@ -108,7 +109,7 @@ $own = strtolower(Str::random(6));
 $person = fn (string $name): User => User::query()->forceCreate(['uuid' => (string) Str::uuid(), 'username' => "players-$own-$name", 'email' => "players-$own-$name@example.test", 'name_first' => 'Players', 'name_last' => $name, 'password' => Str::random(60), 'language' => 'en', 'root_admin' => false]);
 [$owner, $stranger] = [$person('owner'), $person('stranger')];
 $make = fn (User $user, string $name) => app(CreatesServers::class)->create(['name' => "Players attack $own $name", 'description' => '', 'owner_id' => $user->id, 'egg_id' => Egg::query()->where('name', 'Test game')->value('id'), 'image' => '~byteprint-game:1', 'startup' => 'python /game.py', 'environment' => [],
-    'memory' => 128, 'swap' => 0, 'disk' => 100, 'io' => 500, 'cpu' => 50, 'database_limit' => 0, 'allocation_limit' => 1, 'backup_limit' => 0, 'allocation_id' => Allocation::query()->whereNull('server_id')->where('port', '>', 59000)->orderByDesc('id')->value('id')]);
+    'memory' => 128, 'swap' => 0, 'disk' => 100, 'io' => 500, 'cpu' => 50, 'database_limit' => 0, 'allocation_limit' => 1, 'backup_limit' => 0, 'allocation_id' => Allocation::query()->whereNull('server_id')->orderByDesc('id')->value('id')]);
 $server = $make($owner, 'one');
 $foreign = $make($stranger, 'two');
 $real = Daemon::getFacadeRoot();
@@ -137,15 +138,16 @@ try {
     $uuid = $server->uuid;
     $good = ['name' => 'Ada_1', 'text' => 'x', 'on' => true, 'mode' => 'survival', 'other' => 'Benno', 'item' => 'dirt', 'world' => 'minecraft:the_end', 'x' => 1, 'y' => 70, 'z' => 1, 'amount' => 6, 'unit' => 'levels', 'slot' => 'container.0', 'mark' => str_repeat('0', 16), 'count' => 1];
     $actions = array_keys(Rights::ACTIONS);
+    $of = fn (string $action): array => extras($action) + $good;
     $is('a file with a number for a name', 200, $ask($owner, $uuid, 'GET', ''));
     $named = fn (Server $one): ?string => array_find(People::of($one, Game::of($one))['people'], fn (array $person): bool => $person['id'] === $same)['name'] ?? null;
     $is('a name learnt on another server', [null, 'Benno'], [$named($server), $named($foreign)]);
 
     // Each single right, and each of them missing.
-    $rights = ['file.read-content', 'ext.players.view', 'ext.players.moderate', 'ext.players.operator', 'ext.players.inventory', 'control.console', 'file.update'];
+    $rights = ['file.read-content', 'ext.players.view', 'ext.players.moderate', 'ext.players.operator', 'ext.players.inventory', 'ext.players.addresses', 'ext.players.wipe', 'control.console', 'file.update', 'file.delete'];
     $sub = $person('sub');
     $row = Subuser::query()->forceCreate(['user_id' => $sub->id, 'server_id' => $server->id, 'permissions' => ['websocket.connect']]);
-    $reads = ['' => [], '/person' => ['who' => 'Ada_1'], '/live' => ['who' => 'Ada_1'], '/history' => [], '/faces' => ['ids' => [(string) Str::uuid()]], '/record' => ['who' => 'n:ada_1']];
+    $reads = ['' => [], '/person' => ['who' => 'Ada_1'], '/live' => ['who' => 'Ada_1'], '/history' => [], '/faces' => ['ids' => [(string) Str::uuid()]], '/record' => ['who' => 'n:ada_1'], '/on' => [], '/regulars' => [], '/advancements' => ['who' => 'Ada_1'], '/skin' => ['who' => 'Ada_1']];
     $sets = [[], ...array_map(fn (string $one): array => [$one], $rights), ...array_map(fn (string $one): array => array_values(array_diff($rights, [$one])), $rights), ['file.read-content', 'ext.players.view'], $rights];
     foreach ($sets as $set) {
         $row->forceFill(['permissions' => ['websocket.connect', ...$set]])->save();
@@ -156,17 +158,20 @@ try {
             $code = $ask($sub, $uuid, 'GET', $path, $with);
             $is("[$called] reads $path", $sees, $code !== 403);
         }
+        // The map belongs to Worlds, and nobody here has its right.
+        $is("[$called] sees no map", false, $ask($sub, $uuid, 'GET', '/map', ['world' => 'minecraft:overworld', 'x' => 1, 'z' => 1]) === 200);
+        $is("[$called] reads the banned addresses", $sees && $has('ext.players.addresses'), $ask($sub, $uuid, 'GET', '/addresses') !== 403);
         $console->got = [];
         $is("[$called] writes a note", $sees && $has('ext.players.moderate') ? 201 : 403, $ask($sub, $uuid, 'POST', '/note', ['who' => 'n:ada_1', 'name' => 'Ada_1', 'text' => 'x']));
         $note = DB::table('plrs_log')->where('server_id', $server->id)->where('action', 'note')->value('id');
         $sees && $has('ext.players.moderate') || $is("[$called] removes no note", 403, $ask($sub, $uuid, 'DELETE', '/note', ['number' => $note ?? 1]));
         foreach ($actions as $action) {
-            $may = $sees && $has('control.console', 'ext.players.'.Rights::ACTIONS[$action]);
+            $may = $sees && $has(Rights::ACTIONS[$action] === 'wipe' ? 'file.delete' : 'control.console', 'ext.players.'.Rights::ACTIONS[$action]);
             if ($may && $set !== $rights) {
                 continue;
             }
             $console->got = [];
-            $code = $ask($sub, $uuid, 'POST', '/do', ['action' => $action] + $good);
+            $code = $ask($sub, $uuid, 'POST', '/do', $of($action));
             $is("[$called] $action", [$may, $may || $console->got === []], [$code !== 403, $may || $console->got === []]);
         }
     }
@@ -184,15 +189,23 @@ try {
     // Names. None of these is one, so nothing at all may go out. (What stands around a name, the panel itself cuts off.)
     $names = ['@a', '@e', '@p', '@s', '@r', '@a[limit=1]', '*', 'Ada 1', 'Ada_1 Benno', "Ada_1\nstop", "Ada_1\r\nstop", '"Ada_1"', "Ada'1", 'Ada;stop', 'Ada_1 run stop', '/stop', '-1', '..Ada', '.', '', ' ', "A\0da", "A\u{202E}da", 'Адa', str_repeat('a', 17), str_repeat('a', 200), '00000000-0000-0000-0000-000000000000'];
     foreach ($names as $name) {
-        foreach (array_diff($actions, ['whitelist', 'save']) as $action) {
+        foreach (array_diff($actions, ['whitelist', 'save', 'pardon-ip']) as $action) {
             $console->got = [];
-            $code = $ask($owner, $uuid, 'POST', '/do', ['action' => $action, 'name' => $name] + $good);
-            $is("$action ".json_encode($name), [true, []], [$code === 422 || $code === 409, $console->got]);
+            $code = $ask($owner, $uuid, 'POST', '/do', ['name' => $name] + $of($action));
+            $is("$action ".json_encode($name), [true, []], [in_array($code, [404, 409, 422], true), $console->got]);
         }
         $console->got = [];
         $is('to '.json_encode($name), [422, []], [$ask($owner, $uuid, 'POST', '/do', ['action' => 'to', 'other' => $name] + $good), $console->got]);
         $is('looks at '.json_encode($name), true, $ask($owner, $uuid, 'GET', '/live', ['who' => $name]) < 500 && $console->got === []);
         $is('opens '.json_encode($name), true, in_array($ask($owner, $uuid, 'GET', '/person', ['who' => $name]), [404, 422], true));
+    }
+    // What the new actions take, with bad intent: nothing may go out.
+    foreach (['speed 5 5', "speed\nstop", '../x', 'a:b:c', '@a', ''] as $bad) {
+        foreach (['effect' => ['effect' => $bad], 'cure' => ['effect' => $bad], 'grant' => ['advancement' => $bad], 'revoke' => ['advancement' => $bad], 'move' => ['goal' => $bad], 'unwipe' => ['copy' => $bad], 'unkeep' => ['copy' => $bad], 'wipe' => ['parts' => [$bad]], 'pardon-ip' => ['ip' => $bad], 'ban-ip' => ['ip' => $bad ?: '1.2.3.4 x', 'name' => null]] as $action => $with) {
+            $console->got = [];
+            $code = $ask($owner, $uuid, 'POST', '/do', $with + $of($action));
+            $is("$action with ".json_encode($bad), [true, []], [in_array($code, [404, 409, 422], true), $console->got]);
+        }
     }
     // Wrong kinds.
     foreach ([['x'], ['a' => ['b' => 1]], null, true, 5, 1.5] as $odd) {

@@ -16,4 +16,8 @@ return [
     'strict_help' => 'An: Ein Unterbenutzer braucht auch das Recht für Konsole oder Dateien. Aus: Die Rechte von Spieler reichen, so kann jemand helfen, ohne die ganze Konsole zu haben.',
     'profiles' => 'Eigene Spiele',
     'profiles_help' => 'Eine JSON-Liste mit Profilen für Spiele, die diese Erweiterung nicht kennt, oder um eines zu ersetzen. Es wird nur die Konsole benutzt. Siehe README. Jedes Profil braucht id, name, way (console), match und actions; list ist freiwillig. Mit Plans bleibt ein Egg, das Plans nicht erkennt, geschlossen, bis Sie es öffnen: Verwaltung, Plans, Eggs.',
+    'right_addresses' => 'Bans von Adressen sehen, anlegen und aufheben. Eine Adresse kann vielen gehören. Zum Ändern braucht es auch das Recht für die Konsole oder, bei ausgeschaltetem Server, zum Ändern von Dateien.',
+    'right_wipe' => 'Löschen, was eine Person in der Welt hat, es zurückholen und die Kopien löschen. Braucht auch das Recht zum Löschen von Dateien.',
+    'strip' => 'Auf anderen Seiten zeigen, wie viele da sind',
+    'strip_help' => 'Über der Konsole und in der Liste der Server. Gefragt wird einmal pro Minute, solange so eine Seite offen ist, und nie wird etwas in eine Konsole geschrieben. Aus: nur auf der Seite Spieler.',
 ];

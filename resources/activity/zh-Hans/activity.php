@@ -36,6 +36,22 @@ $done = [
     'take' => '从 :name 拿走了 :count 个 :item',
     'amount' => '将 :name 的 :item 数量更改为 :count',
     'put' => '在 :name 的物品栏放入了 :count 个 :item',
+    'move' => '在 :name 的物品栏中移动了 :item',
+    'effect' => '给予 :name 效果 :effect',
+    'cure' => '移除了 :name 的效果 :effect',
+    'cure-all' => '移除了 :name 的所有效果',
+    'grant' => '授予 :name 进度 :advancement',
+    'grant-all' => '授予 :name 所有进度',
+    'revoke' => '撤销了 :name 的进度 :advancement',
+    'revoke-all' => '撤销了 :name 的所有进度',
+    'ban-ip' => '封禁了地址 :ip',
+    'ban-ip-until' => '封禁了地址 :ip，直到 :until',
+    'ban-ip-of' => '封禁了 :name 的地址',
+    'ban-ip-of-until' => '封禁了 :name 的地址，直到 :until',
+    'pardon-ip' => '解除了地址 :ip 的封禁',
+    'wipe' => '清除了 :name 的数据',
+    'unwipe' => '恢复了 :name 的数据',
+    'unkeep' => '删除了 :name 数据的一个副本',
 ];
 
 // The same sentences for what nobody confirmed.

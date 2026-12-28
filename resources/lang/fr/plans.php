@@ -18,5 +18,9 @@ return [
     'actions.protect' => 'Protection et vol',
     'actions.items' => 'Modifier des objets un par un dans un inventaire',
     'actions.save' => 'Enregistrer les mondes maintenant',
+    'actions.effects' => 'Donner et retirer des effets',
+    'actions.advancements' => 'Donner et retirer des progrès',
+    'actions.addresses' => 'Bannir des adresses',
+    'actions.wipe' => 'Effacer les données d\'une personne',
     'closing.stays' => 'Chacun reste inscrit tel quel : les bannissements, la liste blanche et les opérateurs ne changent pas. Les bannissements temporaires finissent à l’heure.',
 ];
