@@ -17,6 +17,7 @@ A page **Players** in the menu of each server of a supported game. Other servers
 - **Doing something**: message, kick, ban and unban with a reason, whitelist, operators, game mode, heal, damage, feed, make hungry, kill, give and take experience, give things, empty the inventory.
 - **A teleport**: to a place in any world the server has, to somebody, back to where they last died, or to the spawn.
 - **An inventory viewer and editor**: the pack, the hot bar, what they wear, the off hand and the ender chest. Take a thing away, change its number, or put something into an empty place.
+- **Boxes and bundles, opened**: press a shulker box or a bundle and see its places as in the game. Take something out, put something in, change a number, or move a thing between box, pack and ender chest. More below.
 - **Moving things**: drag a thing to another place with the mouse, or press it and choose "Move". Two things swap places.
 - **Effects**: which ones somebody has, how strong and for how long. Give any effect of their version, take one away or all.
 - **Advancements**: what somebody reached and when. Give one, take one back, or all.
@@ -24,6 +25,7 @@ A page **Players** in the menu of each server of a supported game. Other servers
 - **Banned addresses**: a list of its own with its own right, also with an end.
 - **Begin anew**: wipe what one person has in the world. A copy is kept and can be brought back.
 - **Who came how often**: visits, days and time of each person in the last days.
+- **The hours of the week**: when your server is full and when it is quiet, for each weekday and hour, out of its own logs. A good way to find the hour for a restart.
 - **How many are on**, above the console and in the list of your servers.
 - **Statistics**: time played, people killed, deaths, and four lists with search: ways gone, blocks broken, things used, creatures killed.
 - **Comings and goings**: a day at a glance, with a line for each person.
@@ -59,6 +61,18 @@ Everything looks as it does in the game: the same pictures, the same blocks at t
 ![Beside the inventory stands what the sword under the mouse is](art/details.webp)
 
 ![Dialog to take away a thing or change its number](art/item.webp)
+
+### Change what is in a box
+
+Press a shulker box or a bundle. Its places open like in the game, and each thing in it can be pressed like one in the pack: take it away, change its number, or press "Move" and then the place where it should go. Drop something on a box, and the page asks where in it. A bundle takes what the game lets it take, and no box goes into another one, as in the game.
+
+![A shulker box with its 27 places and what the shovel in it is](art/box.webp)
+
+![Where in the bundle the ender pearls should go](art/bundle.webp)
+
+The panel never writes over a box it has not just read. It builds the changed box beside the old one, compares both, and only then puts it in its place. If the person took something out in the same moment, nothing is changed and the page says so. For this it uses an invisible armour stand high above the person and a storage named `blx:box`; both are gone a moment later. If the server stops in just that moment, the next change takes them away.
+
+**How far this was tried.** On a real Paper server, version 1.21.8, with a small program of ours in the place of a player: it joins, stands there and comes back when it is thrown out. A named sword went into a box, out of it and from box to box while something else happened before each single step: the sword or the box was moved, the goal was taken, the person died or was thrown out. Twelve times four orders for the same sword came at once, and eight times the server was stopped or killed in the middle. The sword was counted after each of these 151 tries and was there exactly once. **What nobody has tried yet is a real player**, with the real game and an account, who has the box open or a thing at the mouse in just that moment. Try it once with something you can spare.
 
 ### Choose a thing by its picture
 
@@ -103,6 +117,10 @@ Of everybody with a real account. The skin in this picture is our own drawing.
 ### See who came how often
 
 ![People with their visits, days and time](art/often.webp)
+
+Above them stand the hours of the week, out of the server's own logs: when it is full, and when it is quiet enough for a restart. Point at an hour to read how many were on.
+
+![The hours of the week as a table of colour, with the fullest and the quietest hour in words](art/week.webp)
 
 ### See who is on above the console
 
@@ -368,12 +386,14 @@ Nothing here needs another extension. What is not installed, or may not be seen,
 - Only addresses of the kind 203.0.113.7 can be banned here. The game's own command does not take the newer kind (IPv6).
 - When the state of this moment cannot be read (Minecraft before 1.13, or the setting is off), health, place and things come from the file the server saves now and then and when somebody leaves. They can be some minutes old then.
 - The inventory of somebody who is not on can be seen, not changed.
+- What lies in shulker boxes and bundles can be changed from Minecraft 1.17 on. Only one box at a time on a server, and only boxes that lie alone, not several on one stack. Something in a bundle that lies in a box can be seen, not changed: the box shows one level. A thing from a box goes to an empty place only.
+- The hours of the week are by the clock of the server's logs. A time whose logs are gone does not count when it lies before the first visit; a gap in the middle looks like a time without people.
 - Statistics are only as new as the server's last save. "Save now" makes it save.
 - An operator's level can only be chosen while the server is off. While it runs, the game gives everybody the level from `server.properties`.
 - **Bedrock** servers keep people in a database this extension does not read: the page shows the allowlist, operators and who is on, but no health, things, statistics or days. Its commands work all the same: teleport (into the Nether and the End too), heal, damage, feed, make hungry, levels, cannot be hurt, game mode, give, empty, kill. Nobody can be asked what is so now, so "Cannot be hurt" is two buttons instead of a switch, single things cannot be taken or changed, and Bedrock says "applied damage" even when armour or protection stopped it. Bedrock has no bans, and its allowlist can only be switched on and off while the server is off.
 - People from Bedrock on a Java server (Geyser with Floodgate, a dot in front of the name) work like everybody else. Only adding one who was never there needs a running server. Prefixes other than the dot are not known here.
 - The last visits and the day view come from `logs/`. When the server deletes its logs, they are gone here too. The times are those of the log. At most 40 logs or 48 MB per log are read at once; the page says so when that was not enough.
-- At most 10 000 saved people per server are listed, the newest first.
+- At most 30 000 saved people per server are listed, the newest first. Measured on a real Paper server with 20 000 known and 300 on (stand-ins without an account): the first look took 3 to 5 seconds, about half of it the node, which goes through 40 000 files for its list. Each further page, search or filter took 0.2 to 0.5 seconds. With every core of the computer busy with other work it was mostly 5 to 10 seconds, once 17, and about half a second after that. A list that takes long to read is kept for up to five minutes; what you change yourself shows at once.
 - A list that is damaged, too large (4 MB, `server.properties` 1 MB) or not readable is named on the page and never written. Everything else keeps working. While `server.properties` cannot be read, nobody new can be added with the server off, because it says where ids come from.
 - Nothing can keep a server from starting while a list is being saved. Its state is asked right before and right after; if it started in between, the page and the log say that the change may not count.
 - A ban can last from an hour to 90 days. The game's own command knows no end, so the panel lifts such a ban itself: it looks every minute whether a ban is over, and does it later if the panel, its scheduler or the node was away. A ban somebody made anew meanwhile stays. This needs the panel's scheduler (its cron entry) and its queue worker, which the panel needs anyway. The nodes are asked in the queue, so one that is slow or away holds up neither the panel nor the bans on other nodes. A ban made while the server was off also has its end in the server's file.
@@ -395,7 +415,9 @@ new install. `DROP TABLE plrs_bans, plrs_seen, plrs_log;` and `DELETE FROM migra
 
     blx dev
 
-`bash tests/run.sh <panel>` runs every test on a test panel of your computer that has the extension installed, and ends with 0 when all is right.
+Without a panel: `bash tests/alone.sh` runs the units, the boxes in a small stand-in for the game and the measurement with 20 000 people, in a throwaway container. The dialogs are drawn without a browser with `npx vitest run --config tests/vitest.config.mjs`.
+
+`bash tests/run.sh <panel>` runs every test on a test panel of your computer that has the extension installed, and ends with 0 when all is right. With the id of a running Java server and the name of somebody on it (`run.sh <panel> <server> <name>`), boxes and bundles are also tried in the real game. That empties what this person carries.
 
 Tests: `tests/lift.php` puts a silent, a slow and a broken node beside the real one, `tests/attack.php` tries every right alone and hostile input, and `tests/desk.php` tries the desk against a pretended console that is late, cut, crowded or gone. `tests/pictures.php` fetches the game's pictures from a pretended Mojang that is wrong, cut, hostile or away, and `node tests/pictures.mjs <folder>` fails when one thing of a version has no picture. `php tests/units.php` and `php tests/others.php` need only PHP (`tests/games.php` runs in a test panel like `tests/panel.php`). `units.php` needs PHP with zlib, mbstring and gd. `tests/panel.php` runs inside a test panel with a real node and makes a server of its own; its first lines say how. Not on a panel people use.
 

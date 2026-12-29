@@ -22,25 +22,22 @@ final class Files
 
     public function __construct(private readonly Server $server) {}
 
-    /** @return array<string, array{size: int, changed: int, folder: bool}>|null name => facts; empty when it is not there, null when it is too long to read */
-    public function in(string $folder): ?array
+    /**
+     * @param  string  $ending  only names that end like this, for folders with very many files
+     * @return array<string, array{size: int, changed: int, folder: bool}>|null name => facts; empty when it is not there, null when it is too long to read
+     */
+    public function in(string $folder, string $ending = ''): ?array
     {
         $folder = '/'.trim($folder, '/');
-        if (array_key_exists($folder, $this->seen)) {
-            return $this->seen[$folder];
+        if (array_key_exists($folder.$ending, $this->seen)) {
+            return $this->seen[$folder.$ending];
         }
         if (! $this->folder($folder)) {
             return [];
         }
-        $body = $this->fetch('list-directory', ['directory' => $folder], 8_000_000, $cut);
-        if ($cut) {
-            return $this->seen[$folder] = null;
-        }
-        $all = [];
-        foreach ((array) json_decode($body ?? '[]', true, 8) as $one) {
-            if (is_array($one) && is_string($one['name'] ?? null)) {
-                $all[$one['name']] = ['size' => (int) ($one['size'] ?? 0), 'changed' => (int) strtotime((string) ($one['modified'] ?? '')), 'folder' => ($one['file'] ?? true) === false];
-            }
+        $all = $this->listed($folder, $ending);
+        if ($all === null) {
+            return $this->seen[$folder.$ending] = null;
         }
         // A write that broke off between its two steps left only the file it had moved away. It goes back.
         foreach (array_keys($all) as $name) {
@@ -52,7 +49,50 @@ final class Files
             }
         }
 
-        return $this->seen[$folder] = $all;
+        return $this->seen[$folder.$ending] = $all;
+    }
+
+    /**
+     * The list is worked through while it comes in, so that it never lies in the memory whole: thirty thousand people have two files each and the node
+     * writes about 300 bytes for one.
+     *
+     * @return array<string, array{size: int, changed: int, folder: bool}>|null null when it is too long
+     */
+    private function listed(string $folder, string $ending): ?array
+    {
+        $body = $this->open('list-directory', ['directory' => $folder])?->toPsrResponse()->getBody();
+        $all = [];
+        $rest = '';
+        $read = 0;
+        while ($body !== null && ! $body->eof()) {
+            $part = self::part($body, 65_536) ?? throw new Refused('unread', 502, basename($folder));
+            if (($read += strlen($part)) > 32_000_000) {
+                $body->close();
+
+                return null;
+            }
+            $rest .= $part;
+            $end = 0;
+            // An entry has nothing in it but plain values. A brace in a name stands in its quotes, so only the first one outside of an entry begins one.
+            while (preg_match('/\G[^{]*+(\{(?:[^{}"]++|"(?:[^"\\\\]++|\\\\.)*+")*+\})/', $rest, $one, 0, $end) === 1) {
+                $end += strlen($one[0]);
+                // Beside each file of a person lies the one before. Nobody asks for those, and they are half of the list.
+                if ($ending !== '' && ! str_contains($one[1], "$ending\"") && ! str_contains($one[1], '.byp-old"')) {
+                    continue;
+                }
+                $one = json_decode($one[1], true, 2);
+                if (is_array($one) && is_string($one['name'] ?? null) && (str_ends_with($one['name'], $ending) || str_ends_with($one['name'], '.byp-old'))) {
+                    $all[$one['name']] = ['size' => (int) ($one['size'] ?? 0), 'changed' => (int) strtotime((string) ($one['modified'] ?? '')), 'folder' => ($one['file'] ?? true) === false];
+                }
+            }
+            $rest = substr($rest, $end);
+        }
+        // The node stopped in the middle: half a list would say that people are gone.
+        if ($read > 0 && ! in_array(trim($rest), [']', '[]', 'null'], true)) {
+            throw new Refused('unread', 502, basename($folder));
+        }
+
+        return $all;
     }
 
     /**

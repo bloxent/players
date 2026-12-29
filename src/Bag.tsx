@@ -5,6 +5,7 @@ import { Field, idOf, ItemField, useDo } from './Ask';
 import { known, Outline, Thing, unknown, WhySigns } from './game/Thing';
 import { useGame } from './game/state';
 import { mark } from './mark';
+import { listed } from './texts';
 import { useWords } from './words';
 
 /** How much wear a thing takes until it breaks, where the game's numbers are the same in every version. */
@@ -22,7 +23,13 @@ const range = (count: number, from = 0) => Array.from({ length: count }, (_, n) 
 const worn = ['armor.head', 'armor.chest', 'armor.legs', 'armor.feet', 'weapon.offhand'];
 const parted = { 'armor.head': 'on_head', 'armor.chest': 'on_chest', 'armor.legs': 'on_legs', 'armor.feet': 'on_feet', 'weapon.offhand': 'on_offhand' } as Record<string, string>;
 
-type Open = { at: string; item?: Item };
+/** "container.5/12" is the place 12 of the box at container.5. Its sign is the one of the whole box. */
+type Open = { at: string; item?: Item; box?: Item };
+
+const isBox = (item?: Item) => !!item && item.count === 1 && !!item.mark && /^minecraft:(\w+_)?shulker_box$/.test(item.id);
+const isBundle = (item?: Item) => !!item && item.count === 1 && !!item.mark && /^minecraft:(\w+_)?bundle$/.test(item.id);
+const holds = (item?: Item) => isBox(item) || isBundle(item);
+const signOf = (open: Open) => open.box?.mark ?? open.item?.mark;
 
 /** What somebody carries, laid out as in the game. */
 export default function Bag({ about, body, why }: { about: About; body: Body; why: string | null }) {
@@ -39,18 +46,31 @@ export default function Bag({ about, body, why }: { about: About; body: Body; wh
     const moves = why === null && about.desk.moves && has('move');
     // Picked up in the box of a thing, for fingers and the keyboard: the next place that is pressed gets it.
     const [held, setHeld] = useState<Open | null>(null);
-    const put = async (from: Open, at: string) => {
+    const put = async (from: Open, at: string, box?: Item) => {
         setHeld(null);
-        if (from.at !== at && !busy && from.item?.mark) await doing({ action: 'move', name: about.person.name ?? '', slot: from.at, mark: from.item.mark, goal: at, goal_mark: by.get(at)?.mark });
+        setOpen(null);
+        const sign = signOf(from);
+        if (from.at !== at && !busy && sign) await doing({ action: 'move', name: about.person.name ?? '', slot: from.at, mark: sign, goal: at, goal_mark: (box ?? by.get(at))?.mark });
     };
-    const drag = useDrag((from, at) => void put({ at: from, item: by.get(from) }, at));
+    // On a box or a bundle the question is where in it, unless the thing cannot go in there.
+    const drop = (from: Open, at: string) => {
+        const goal = by.get(at);
+        if (isBundle(goal) && from.at.split('/')[0] === at) return setHeld(null); // it is in there already
+        if (from.at !== at && holds(goal) && !isBox(from.item)) {
+            setHeld(from);
+            setOpen({ at, item: goal });
+        } else if (from.box && goal) {
+            setHeld(from);
+        } else void put(from, at);
+    };
+    const drag = useDrag((from, at) => drop({ at: from, item: by.get(from) }, at));
     useEffect(() => {
         if (!held) return;
         const leave = (event: globalThis.KeyboardEvent) => event.key === 'Escape' && setHeld(null);
         window.addEventListener('keydown', leave);
         return () => window.removeEventListener('keydown', leave);
     }, [held]);
-    const field = (places: string[], label: string, name: string) => <Grid places={places} by={by} label={label} name={name} puts={held !== null || (why === null && has('put'))} onOpen={(one) => (held ? void put(held, one.at) : setOpen(one))} />;
+    const field = (places: string[], label: string, name: string) => <Grid places={places} by={by} label={label} name={name} puts={held !== null || (why === null && has('put'))} onOpen={(one) => (held ? drop(held, one.at) : setOpen(one))} />;
 
     return (
         <Card className='plrs-part plrs-part-carries'>
@@ -60,7 +80,7 @@ export default function Bag({ about, body, why }: { about: About; body: Body; wh
             </div>
             {held && (
                 <div className='plrs-held' role='status'>
-                    <p>{t('move_where', { item: held.item?.called ?? held.item?.name ?? held.item?.id ?? '' })}</p>
+                    <p>{t(held.box ? 'box_out_where' : 'move_where', { item: held.item?.called ?? held.item?.name ?? held.item?.id ?? '' })}</p>
                     <Button.Text onClick={() => setHeld(null)}>{t('cancel')}</Button.Text>
                 </div>
             )}
@@ -93,7 +113,21 @@ export default function Bag({ about, body, why }: { about: About; body: Body; wh
             )}
             <WhySigns things={all} />
             {drag.at && <Carried at={drag.at} item={by.get(drag.from)} />}
-            {open && <Look open={open} about={about} why={why} onMove={moves && !list && open.item?.mark && open.at ? () => { setHeld(open); setOpen(null); } : undefined} onClose={() => setOpen(null)} />}
+            {open && (
+                <Look
+                    key={open.at}
+                    open={open}
+                    held={held}
+                    about={about}
+                    why={why}
+                    boxes={moves}
+                    onMove={moves && !list && signOf(open) && open.at && open.item ? () => { setHeld(open); setOpen(null); } : undefined}
+                    onInside={(one) => (held ? void put(held, one.at, one.box) : setOpen(one))}
+                    onSwap={held && !held.box ? () => void put(held, open.at) : undefined}
+                    onBack={() => setOpen({ at: open.at.split('/')[0]!, item: open.box })}
+                    onClose={() => { setOpen(null); setHeld(null); }}
+                />
+            )}
         </Card>
     );
 }
@@ -165,7 +199,7 @@ type Beside = { place: string; top: number; left?: number; right?: number; above
 function beside(slot: HTMLElement): Beside {
     const place = slot.dataset.at!;
     const own = slot.getBoundingClientRect();
-    const grids = [...slot.closest('.plrs-bags')!.querySelectorAll('.plrs-grid')].map((one) => one.getBoundingClientRect());
+    const grids = [...(slot.closest('.plrs-bags') ?? slot.closest('.plrs-grid')!.parentElement!).querySelectorAll('.plrs-grid')].map((one) => one.getBoundingClientRect());
     const [first, last] = [Math.min(...grids.map((one) => one.left)), Math.max(...grids.map((one) => one.right))];
     const wide = document.documentElement.clientWidth;
     const top = Math.max(8, Math.min(own.top, window.innerHeight - 280));
@@ -302,7 +336,7 @@ function List({ title, items = [], onOpen }: { title: string; items?: Item[]; on
                                 <Thing thing={item} />
                                 <span className='plrs-tile-text'>
                                     <bdi className='plrs-tile-name'>{item.called ?? item.name ?? t('item_unknown', { id: item.id })}</bdi>
-                                    <small>{[item.on && t(`on_${item.on}`), item.enchantments && t('enchanted'), item.inside?.length ? t('inside', { count: item.inside.length }) : ''].filter(Boolean).join(', ')}</small>
+                                    <small>{listed([item.on ? t(`on_${item.on}`) : '', item.enchantments ? t('enchanted') : '', item.inside?.length ? t('inside', { count: item.inside.length }) : ''].filter(Boolean), locale)}</small>
                                 </span>
                                 {item.count > 1 && <span className='plrs-tile-count'>{item.count.toLocaleString(locale)}</span>}
                             </button>
@@ -314,8 +348,37 @@ function List({ title, items = [], onOpen }: { title: string; items?: Item[]; on
     );
 }
 
+/** The places of a shulker box, or the row of a bundle with one free place at its end. */
+function Contents({ box, at, puts, onOpen }: { box: Item; at: string; puts: boolean; onOpen: (open: Open) => void }) {
+    const { t } = useWords();
+    const inside = (box.inside ?? []).map((one) => ({ ...one, at: `${at}/${one.slot}` }));
+    const places = range(isBox(box) ? 27 : Math.min(64, inside.length + (puts ? 1 : 0))).map((n) => `${at}/${n}`);
+    return places.length === 0 ? <p className='plrs-quiet'>{t('box_empty')}</p> : (
+        <div className='plrs-contents'>
+            <Grid places={places} by={new Map(inside.map((one) => [one.at, one]))} label={t('box_inside', { box: box.called ?? box.name ?? box.id })} name='box' puts={puts} onOpen={(one) => onOpen({ ...one, box })} />
+        </div>
+    );
+}
+
+/** Something is picked up and a box was pressed: where in it does it go? */
+function Where({ held, box, at, onInside, onSwap, onClose }: { held: Open; box: Item; at: string; onInside: (open: Open) => void; onSwap?: () => void; onClose: () => void }) {
+    const { t, dir } = useWords();
+    const from = held.item?.called ?? held.item?.name ?? held.item?.id ?? '';
+    return (
+        <Dialog open onClose={onClose} title={t('box_where', { item: from })} description={t(isBox(box) ? 'box_where_text' : 'bundle_where_text')}>
+            <div ref={mark} dir={dir} className='plrs-ask'>
+                <Contents box={box} at={at} puts onOpen={(one) => (one.item && (isBundle(box) || held.at.split('/')[0] !== at) ? undefined : onInside(one))} />
+            </div>
+            <Dialog.Footer>
+                {onSwap && <Button.Text className='plrs-first' onClick={onSwap}>{t('box_swap')}</Button.Text>}
+                <Button.Text onClick={onClose}>{t('cancel')}</Button.Text>
+            </Dialog.Footer>
+        </Dialog>
+    );
+}
+
 /** One place: what lies there, and what can be done with it. */
-function Look({ open: { at, item }, about, why, onMove, onClose }: { open: Open; about: About; why: string | null; onMove?: () => void; onClose: () => void }) {
+function Look({ open: { at, item, box }, held, about, why, boxes, onMove, onInside, onSwap, onBack, onClose }: { open: Open; held: Open | null; about: About; why: string | null; boxes: boolean; onMove?: () => void; onInside: (open: Open) => void; onSwap?: () => void; onBack: () => void; onClose: () => void }) {
     const { t, dir, locale } = useWords();
     const { doing, busy } = useDo();
     const form = useId();
@@ -326,13 +389,16 @@ function Look({ open: { at, item }, about, why, onMove, onClose }: { open: Open;
     const name = about.person.name ?? '';
     const has = (action: Action) => why === null && at !== '' && about.can.actions.includes(action);
     // Older versions can only put a new one there, which would lose what makes this one special.
-    const plain = about.desk.counts || !item || !(item.called || item.enchantments || item.damage || item.inside);
+    const plain = about.desk.counts || !!box || !item || !(item.called || item.enchantments || item.damage || item.inside);
     const run = async (action: 'take' | 'amount' | 'put') => {
         setProblem('');
-        const about = { action, name, slot: at, mark: item?.mark, ...(action === 'take' ? {} : { count: count ?? 1 }), ...(action === 'put' ? { item: idOf(typed) } : {}) };
+        const about = { action, name, slot: at, mark: (box ?? item)?.mark, ...(action === 'take' ? {} : { count: count ?? 1 }), ...(action === 'put' ? { item: idOf(typed) } : {}) };
         if (await doing(about, setProblem)) onClose();
     };
     const can = item ? has('take') || has('amount') : has('put');
+    // What is in it is laid out as in the game, and each thing can be pressed.
+    const lies = !box && boxes && at !== '' && item && holds(item) ? item : null;
+    if (held && lies) return <Where held={held} box={lies} at={at} onInside={onInside} onSwap={onSwap} onClose={onClose} />;
     const title = sure ? t('ask_take', { item: item?.called ?? item?.name ?? '' }) : item ? <span className='plrs-look-title'><Thing thing={item} /><bdi>{item.called ?? item.name ?? t('item_unknown', { id: item.id })}</bdi></span> : t('ask_put');
 
     return (
@@ -351,7 +417,9 @@ function Look({ open: { at, item }, about, why, onMove, onClose }: { open: Open;
                     <>
                         <Facts item={item} bare counted={has('amount') && plain} />
                         <code className='plrs-id' dir='ltr'>{item.id}</code>
-                        {item.inside && item.inside.length > 0 && (
+                        {lies ? (
+                            <Contents box={lies} at={at} puts={has('put')} onOpen={onInside} />
+                        ) : item.inside && item.inside.length > 0 && (
                             <ul className='plrs-inside'>
                                 {item.inside.map((one, n) => (
                                     <li key={n}>
@@ -372,6 +440,7 @@ function Look({ open: { at, item }, about, why, onMove, onClose }: { open: Open;
                     </div>
                 )}
                 {!can && <p className='plrs-quiet'>{why ?? t('only_look')}</p>}
+                {box && !sure && <Button.Text className='plrs-back' disabled={busy} onClick={onBack}>{t('box_back', { box: box.called ?? box.name ?? box.id })}</Button.Text>}
                 {onMove && !sure && <Button isSecondary className='plrs-move' onClick={onMove}>{t('do_move')}</Button>}
                 {problem && <p className='plrs-wrong' role='alert'>{problem}</p>}
             </form>

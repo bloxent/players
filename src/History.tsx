@@ -4,6 +4,7 @@ import { useDay, usePlace, useReturn, type Visit } from './api';
 import Often from './Often';
 import { Nothing, Problem, Waiting } from './Page';
 import { clock, dayName, length, secondsOf } from './when';
+import { listed } from './texts';
 import { useWords } from './words';
 
 /** Only there once the lines are. */
@@ -80,7 +81,7 @@ function Day() {
                                     ))}
                                 </div>
                                 <p className='plrs-times plrs-quiet plrs-number'>
-                                    {visits.slice(0, 12).map((one) => (one.end === 'open' && !one.after ? t('since', { from: clock(one.from, locale) }) : t('from_to', { from: clock(one.from, locale), to: clock(one.to, locale) }))).join(', ')}
+                                    {listed(visits.slice(0, 12).map((one) => (one.end === 'open' && !one.after ? t('since', { from: clock(one.from, locale) }) : t('from_to', { from: clock(one.from, locale), to: clock(one.to, locale) }))), locale)}
                                     {visits.length > 12 && ` ${t('and_more', { count: visits.length - 12 })}`}
                                 </p>
                             </li>

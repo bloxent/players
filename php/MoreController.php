@@ -41,7 +41,7 @@ final class MoreController
         abort_unless(Rights::sees($request->user(), $server), 403);
         $asked = $request->validate(['days' => ['nullable', Rule::in(['7', '30', '90'])]]);
         if (Profiles::of($server) !== null || Game::of($server)->kind !== 'java') {
-            return new JsonResponse(['people' => [], 'found' => 0, 'from' => null, 'whole' => true]);
+            return new JsonResponse(['people' => [], 'found' => 0, 'from' => null, 'whole' => true, 'week' => null]);
         }
         $found = (new History($server))->regulars((int) ($asked['days'] ?? 30), $states->read($server)->state === 'running');
 

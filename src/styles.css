@@ -1046,7 +1046,7 @@
         grid-template-columns: repeat(5, minmax(0, 1fr));
         max-width: 18.75rem;
     }
-    .plrs-page .plrs-slot {
+    :is(.plrs-page, [data-players]) .plrs-slot {
         position: relative;
         display: grid;
         place-items: center;
@@ -1076,7 +1076,7 @@
     .plrs-slot[aria-disabled='true']:hover {
         border-color: var(--border);
     }
-    .plrs-page .plrs-slot .plrs-thing {
+    :is(.plrs-page, [data-players]) .plrs-slot .plrs-thing {
         width: 66%;
         height: 66%;
     }
@@ -1156,7 +1156,7 @@
         max-width: none;
         image-rendering: pixelated;
     }
-    .plrs-page .plrs-slot .plrs-drawn,
+    :is(.plrs-page, [data-players]) .plrs-slot .plrs-drawn,
     .plrs-slot .plrs-drawn {
         width: 100%;
         height: 100%;
@@ -1315,6 +1315,64 @@
         max-height: 14rem;
         overflow: auto;
     }
+    /* The hours of the week */
+    .plrs-week {
+        margin-bottom: 1rem;
+    }
+    .plrs-week-full {
+        font-weight: 500;
+    }
+    .plrs-week-grid {
+        display: grid;
+        gap: 2px;
+        margin-block: 0.75rem 0.5rem;
+        border-radius: 0.45rem;
+    }
+    .plrs-week-grid:focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 4px;
+    }
+    .plrs-week-day {
+        display: grid;
+        grid-template-columns: 2.75rem repeat(24, minmax(0, 1fr));
+        gap: 2px;
+        align-items: center;
+    }
+    .plrs-week-name,
+    .plrs-week-clock {
+        color: var(--plrs-quiet);
+        font-size: 0.75rem;
+        line-height: 1.2;
+    }
+    .plrs-week-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .plrs-week-hour {
+        height: 1.4rem;
+        border-radius: 0.25rem;
+        background: color-mix(in oklab, var(--primary) var(--full), transparent);
+    }
+    .plrs-week-hour[data-none] {
+        background: color-mix(in oklab, var(--foreground) 6%, transparent);
+    }
+    .plrs-week-hour[data-at] {
+        outline: 2px solid var(--foreground);
+        outline-offset: 1px;
+    }
+    .plrs-week-clock {
+        grid-template-columns: 2.75rem repeat(4, minmax(0, 1fr));
+    }
+    .plrs-week-says {
+        min-height: 2.5em;
+    }
+    .plrs-contents {
+        max-width: 27rem;
+    }
+    .plrs-ask .plrs-back {
+        justify-self: start;
+    }
     .plrs-inside li {
         display: flex;
         align-items: center;
@@ -1446,7 +1504,7 @@
         .plrs-grid {
             gap: 2px;
         }
-        .plrs-page .plrs-slot .plrs-thing:not(.plrs-drawn) {
+        :is(.plrs-page, [data-players]) .plrs-slot .plrs-thing:not(.plrs-drawn) {
             width: 74%;
             height: 74%;
         }
@@ -1588,7 +1646,7 @@
         cursor: grab;
         user-select: none;
     }
-    .plrs-page .plrs-slot[data-over],
+    :is(.plrs-page, [data-players]) .plrs-slot[data-over],
     .plrs-bags[data-held] .plrs-slot:hover {
         border-color: var(--primary);
         box-shadow: inset 0 0 0 1px var(--primary);

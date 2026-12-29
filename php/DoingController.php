@@ -57,9 +57,9 @@ final class DoingController
             'x' => 'required_if:action,place|numeric', 'y' => 'required_if:action,place|numeric', 'z' => 'required_if:action,place|numeric',
             'amount' => 'required_if:action,damage,xp|integer|between:-100000,100000',
             'unit' => ['required_if:action,xp', Rule::in(['levels', 'points'])],
-            'slot' => 'required_if:action,take,amount,put,move|string|max:20',
+            'slot' => 'required_if:action,take,amount,put,move|string|max:24',
             'mark' => 'required_if:action,take,amount,move|string|size:16',
-            'goal' => 'required_if:action,move|string|max:20', 'goal_mark' => 'nullable|string|size:16',
+            'goal' => 'required_if:action,move|string|max:24', 'goal_mark' => 'nullable|string|size:16',
             'parts' => 'required_if:action,wipe|array|min:1|max:3', 'parts.*' => ['string', 'distinct', Rule::in(array_keys(Kept::PARTS))],
             'copy' => 'required_if:action,unwipe,unkeep|string|max:40',
         ]);
@@ -179,20 +179,27 @@ final class DoingController
         $talk = new Talk($server, $start['version']);
         if ($action === 'move') {
             Names::fits($name, false) || throw new Refused('name', 422);
-            $answer = (new Hand($talk, $commands, $start['version'], $name))->move(Slot::of($asked['slot'], $start['version']), Slot::of($asked['goal'], $start['version']), $asked['mark'], $asked['goal_mark'] ?? null);
+            [$from, $a] = Box::split($asked['slot']);
+            [$to, $b] = Box::split($asked['goal']);
+            [$from, $to] = [Slot::of($from, $start['version']), Slot::of($to, $start['version'])];
+            $answer = $a === null && $b === null ? (new Hand($talk, $commands, $start['version'], $name))->move($from, $to, $asked['mark'], $asked['goal_mark'] ?? null)
+                : Box::alone($server->uuid, fn (): array => (new Box($talk->say(...), $commands, $start['version'], $name))->move($from, $a, $to, $b, $asked['mark'], $asked['goal_mark'] ?? null));
             $asked['item'] = (string) ($answer['thing']['id'] ?? '');
 
-            return ['how' => 'command'] + array_diff_key($answer, ['thing' => 1]);
+            return ['how' => 'command'] + array_diff_key($answer, ['thing' => 1, 'right' => 1]);
         }
         if (in_array($action, ['take', 'amount', 'put'], true)) {
             Names::fits($name, false) || throw new Refused('name', 422);
-            $answer = (new Hand($talk, $commands, $start['version'], $name))->do($action, Slot::of($asked['slot'], $start['version']), $asked['mark'] ?? null, $asked['item'] ?? null, (int) ($asked['count'] ?? 1),
-                fn (): array => $this->saved($server, $game, $name));
+            [$at, $n] = Box::split($asked['slot']);
+            $slot = Slot::of($at, $start['version']);
+            $answer = $n !== null
+                ? Box::alone($server->uuid, fn (): array => (new Box($talk->say(...), $commands, $start['version'], $name))->do($action, $slot, $n, $asked['mark'] ?? null, $asked['item'] ?? null, (int) ($asked['count'] ?? 1)))
+                : (new Hand($talk, $commands, $start['version'], $name))->do($action, $slot, $asked['mark'] ?? null, $asked['item'] ?? null, (int) ($asked['count'] ?? 1), fn (): array => $this->saved($server, $game, $name));
             // For the log: what it was.
             $asked['item'] ??= (string) ($answer['thing']['id'] ?? '');
             $asked['count'] = $action === 'take' ? (int) ($answer['thing']['count'] ?? $answer['thing']['Count'] ?? 1) : (int) ($asked['count'] ?? 1);
 
-            return ['how' => 'command'] + array_diff_key($answer, ['thing' => 1]);
+            return ['how' => 'command'] + array_diff_key($answer, ['thing' => 1, 'right' => 1]);
         }
         $lines = [$commands->line($action, $name, $asked + ['spawn' => $start['spawn'] ?? []])];
         $health = $commands->own("data get entity $name Health");

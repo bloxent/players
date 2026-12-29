@@ -96,14 +96,15 @@ final class Items
     private static function inside(array $new, array $old): array
     {
         $stacks = match (true) {
-            is_array($new['minecraft:container'] ?? null) => array_map(fn (mixed $one): mixed => is_array($one) ? ($one['item'] ?? null) : null, $new['minecraft:container']),
+            is_array($new['minecraft:container'] ?? null) => array_map(fn (mixed $one): mixed => is_array($one) && is_array($one['item'] ?? null) ? $one['item'] + ['Slot' => $one['slot'] ?? -1] : null, $new['minecraft:container']),
             is_array($new['minecraft:bundle_contents'] ?? null) => $new['minecraft:bundle_contents'],
             default => self::part($old, 'BlockEntityTag')['Items'] ?? $old['Items'] ?? [],
         };
         $all = [];
-        foreach (is_array($stacks) ? array_slice(array_values($stacks), 0, 64) : [] as $stack) {
+        foreach (is_array($stacks) ? array_slice(array_values($stacks), 0, 64) : [] as $n => $stack) {
             if ($item = self::one($stack, false)) {
-                $all[] = $item;
+                // A bundle has no places, only an order.
+                $all[] = $item + ['slot' => is_int($stack['Slot'] ?? null) ? $stack['Slot'] : $n];
             }
         }
 

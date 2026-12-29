@@ -79,7 +79,52 @@ final class History
         $logs = array_filter($this->logs(), fn (string $name): bool => $name === 'latest.log' || (self::dayOf($name) ?? '') >= $since, ARRAY_FILTER_USE_KEY);
         [$visits, $whole] = $this->several($logs, $running, 15, self::MANY);
 
-        return ['people' => self::counted($visits), 'from' => $visits === [] ? null : substr(min(array_column($visits, 'from')), 0, 10), 'whole' => $whole];
+        return ['people' => self::counted($visits), 'from' => $visits === [] ? null : substr(min(array_column($visits, 'from')), 0, 10), 'whole' => $whole, 'week' => self::week($visits)];
+    }
+
+    /**
+     * Which hours of the week are full: how many were there on average and at most, Monday first, by the clock of the server. An hour nobody came
+     * counts too, from the first visit to the last. The day after the last visit is not known, and a time without logs looks like an empty one.
+     *
+     * @param  list<array<string, mixed>>  $visits
+     * @return array{mean: list<list<float>>, most: list<list<int>>, days: int}|null
+     */
+    public static function week(array $visits): ?array
+    {
+        $steps = [];
+        foreach ($visits as $visit) {
+            [$from, $to] = [(int) strtotime("$visit[from] UTC"), (int) strtotime("$visit[to] UTC")];
+            if ($to > $from) {
+                $steps[$from] = ($steps[$from] ?? 0) + 1;
+                $steps[$to] = ($steps[$to] ?? 0) - 1;
+            }
+        }
+        if ($steps === []) {
+            return null;
+        }
+        ksort($steps);
+        $sum = $most = $long = array_fill(0, 168, 0);
+        // Whole hours only, so that an hour that was half seen does not look half empty.
+        $at = intdiv((int) array_key_first($steps), 3600) * 3600;
+        $end = (intdiv((int) array_key_last($steps) - 1, 3600) + 1) * 3600;
+        $days = (int) ceil(($end - $at) / 86_400);
+        $steps[$end] ??= 0;
+        $now = 0;
+        foreach ($steps as $next => $change) {
+            while ($at < $next) {
+                $till = min($next, (intdiv($at, 3600) + 1) * 3600);
+                // The first of January 1970 was a Thursday.
+                $hour = (intdiv($at, 3600) + 72) % 168;
+                $sum[$hour] += $now * ($till - $at);
+                $long[$hour] += $till - $at;
+                $most[$hour] = max($most[$hour], $now);
+                $at = $till;
+            }
+            $now += $change;
+        }
+        $mean = array_map(fn (int $all, int $time): float => $time === 0 ? 0.0 : round($all / $time, 1), $sum, $long);
+
+        return ['mean' => array_chunk($mean, 24), 'most' => array_chunk($most, 24), 'days' => $days];
     }
 
     /**

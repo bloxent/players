@@ -8,6 +8,7 @@ import Record from './Record';
 import { exactly, when } from './when';
 import Figures from './Figures';
 import { mark } from './mark';
+import { listed } from './texts';
 import { useWords } from './words';
 
 /** What was chosen: an action, and about whom as far as that is known already. */
@@ -90,7 +91,7 @@ function All({ other, ask }: { other: Other; ask: (target: Target) => void }) {
             )}
             {Object.values(features).some((feature) => feature.state === 'closed') && (
                 <p className='plrs-quiet plrs-closed'>
-                    {t('o.closed_text')} {Object.entries(features).filter(([, feature]) => feature.state === 'closed').map(([action]) => t(`o.a_${action}`)).join(', ')}
+                    {t('o.closed_text')} {listed(Object.entries(features).filter(([, feature]) => feature.state === 'closed').map(([action]) => t(`o.a_${action}`)), locale)}
                 </p>
             )}
             <div className='plrs-kinds' role='group' aria-label={t('show')}>
@@ -267,7 +268,7 @@ function One({ who, other, ask }: { who: string; other: Other; ask: (target: Tar
             </div>
             {[...new Set(actions.map((one) => one.problem).filter((one) => one !== null))].map((problem) => (
                 <p key={problem} className='plrs-quiet plrs-why'>
-                    {actions.filter((one) => one.problem === problem).map((one) => t(`o.a_${one.action}`)).join(', ')}: {t(`o.why_${problem}`)}
+                    {listed(actions.filter((one) => one.problem === problem).map((one) => t(`o.a_${one.action}`)), locale)}: {t(`o.why_${problem}`)}
                 </p>
             ))}
             <Record who={who} name={name} id={id} />

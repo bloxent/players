@@ -91,9 +91,21 @@ final class Timed
     public static function shown(Server $server, array $people): array
     {
         $rows = DB::table('plrs_bans')->where('server_id', $server->id)->get();
-        foreach ($rows as $row) {
-            foreach ($people as $n => $one) {
-                if (is_array($one['ban']) && ($one['id'] !== null && $one['id'] === $row->uuid || mb_strtolower((string) $one['name']) === $row->name) && self::same($row->created, (int) $row->asked_at, $one['ban']['created'])) {
+        if ($rows->isEmpty()) {
+            return $people;
+        }
+        $of = [];
+        foreach ($rows as $at => $row) {
+            $of["id:$row->uuid"][$at] = $of["name:$row->name"][$at] = $row;
+        }
+        foreach ($people as $n => $one) {
+            if (! is_array($one['ban'])) {
+                continue;
+            }
+            $mine = ($one['id'] === null ? [] : $of["id:$one[id]"] ?? []) + ($of['name:'.mb_strtolower((string) $one['name'])] ?? []);
+            ksort($mine);
+            foreach ($mine as $row) {
+                if (self::same($row->created, (int) $row->asked_at, $one['ban']['created'])) {
                     $people[$n]['ban']['expires'] = self::date((int) $row->until);
                 }
             }

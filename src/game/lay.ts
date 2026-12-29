@@ -66,7 +66,8 @@ export function over(pack: Pack, to: Field, { count = 1, damage = 0 }: Thing, mo
     }
     if (count > 1) {
         const x = 18 - String(count).length * 6;
-        digits(pack, to, count, x + 1, 11, s, 0x3f3f3f);
+        // The game has its shadow on one side only, on grey. On a light page white digits need an edge all around.
+        for (const [a, b] of [[-1, 0], [0, -1], [1, 0], [0, 1], [1, 1]] as const) digits(pack, to, count, x + a, 10 + b, s, 0x3f3f3f);
         digits(pack, to, count, x, 10, s, 0xffffff);
     }
 }

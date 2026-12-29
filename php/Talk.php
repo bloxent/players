@@ -87,7 +87,7 @@ final class Talk
             }
             if (! Visits::stamped($plain)) {
                 // The rest of a message that holds a new line, such as a page of a book. Behind any other it is what somebody just typed.
-                $said !== [] && str_contains($said[array_key_last($said)], ' has the following entity data: ') && $said[array_key_last($said)] .= "\n$plain";
+                $said !== [] && preg_match('/ has the following (?:entity data|contents): /', $said[array_key_last($said)]) === 1 && $said[array_key_last($said)] .= "\n$plain";
 
                 continue;
             }

@@ -89,13 +89,17 @@ final class Online
         foreach ($known === null ? $hosts : array_unique([$known, ...$hosts]) as $host) {
             if ($found = $bedrock ? Ping::bedrock($host, $place->port) : Ping::ask($host, $place->port)) {
                 Cache::put($key, $host, 3600);
+                Cache::forget("$key:slow");
 
                 return $found;
             }
         }
         // Not reachable from here, or the answer is switched off: do not wait for it again soon. A game that is off or just starting says no at once,
-        // and asking it again costs nothing.
-        Cache::put($key, '', microtime(true) - $start < self::QUICK ? 15 : 300);
+        // and asking it again costs nothing. Where it takes long, the pause grows: a busy machine misses one question, a closed door misses them all.
+        $slow = microtime(true) - $start >= self::QUICK;
+        $times = $slow ? (int) Cache::get("$key:slow") + 1 : 0;
+        Cache::put("$key:slow", $times, 3600);
+        Cache::put($key, '', [15, 15, 60][$times] ?? 300);
 
         return null;
     }

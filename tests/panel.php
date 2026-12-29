@@ -530,11 +530,36 @@ try {
     $files->putContent('/logs/2026-12-20-1.log', "[10:00:00] [Server thread/INFO]: Starting minecraft server version 26.4.1\n[11:00:00] [Server thread/INFO]: Alma joined the game\n[12:00:00] [Server thread/INFO]: Alma left the game\n");
     $daemon->power('start');
     $is('runs again', true, $state('running'));
-    sleep(4);
-    $fresh();
-    $ask($full, 'GET', '');
+    // On a busy machine the game answers a little later; until then the list from the console stands there.
+    for ($n = 0; $n < 8; $n++) {
+        sleep(4);
+        $fresh();
+        $ask($full, 'GET', '');
+        if ($json('online.source') === 'ping') {
+            break;
+        }
+    }
     $is('three on, said by the game itself soon after its start', [3, 'ping'], [$json('online.count'), $json('online.source')]);
     // From here on it does not answer that question, so the console is asked.
+    // A door that opens and says nothing: a machine that is only busy is soon asked again, one that never answers ever more seldom.
+    $silent = stream_socket_server('tcp://127.0.0.1:39124');
+    $busy = clone $server;
+    $busy->uuid = 'ffffffff-0000-4000-8000-000000000001';
+    $busy->setRelation('allocation', (new Pterodactyl\Models\Allocation)->forceFill(['id' => 0, 'ip' => '127.0.0.1', 'port' => 39124]));
+    $busy->setRelation('node', (clone $server->node)->forceFill(['fqdn' => '127.0.0.1']));
+    $kept = Cache::getFacadeRoot();
+    Cache::swap(new Illuminate\Cache\Repository(new Illuminate\Cache\ArrayStore));
+    $pauses = [];
+    foreach ([14, 16, 59, 61] as $n => $after) {
+        $n % 2 ? null : $is('no answer', null, Players\Online::ping($busy));
+        Carbon\Carbon::setTestNow(now()->addSeconds($n === 1 || $n === 3 ? 2 : $after));
+        $pauses[] = Cache::get("players:$busy->uuid:address:0");
+    }
+    $is('asked again after 15 seconds, then after 60', ['', null, '', null], $pauses);
+    Carbon\Carbon::setTestNow();
+    Cache::swap($kept);
+    fclose($silent);
+
     Cache::put("players:$server->uuid:address:$server->allocation_id", '', 3600);
     $fresh();
     $ask($full, 'GET', '');

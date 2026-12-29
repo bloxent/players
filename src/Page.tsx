@@ -72,7 +72,7 @@ export default function Page() {
 }
 
 function People({ known, busy }: { known: Known; busy: boolean }) {
-    const { t } = useWords();
+    const { t, locale } = useWords();
     const [place, go] = usePlace();
     const faces = useFaces(known.people.map((one) => one.id).filter((id) => id !== null));
     const box = useRef<HTMLInputElement>(null);
@@ -101,7 +101,7 @@ function People({ known, busy }: { known: Known; busy: boolean }) {
             <div className='plrs-kinds' role='group' aria-label={t('show')}>
                 {kinds.map((kind) => (
                     <button key={kind} type='button' className='plrs-kind' aria-pressed={show === kind} onClick={() => go({ ...place, show: kind === 'all' ? undefined : kind, page: undefined }, true)}>
-                        {t(`show_${kind}`)} <span className='plrs-number'>{known.counts[kind]}</span>
+                        {t(`show_${kind}`)} <span className='plrs-number'>{known.counts[kind].toLocaleString(locale)}</span>
                     </button>
                 ))}
             </div>

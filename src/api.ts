@@ -69,6 +69,7 @@ export interface Item {
     look?: Look;
     enchantments?: { id: string; name: string | null; level: number }[];
     inside?: Item[];
+    /** Its number in the inventory, or in the box or bundle it lies in. */
     slot?: number;
     /** The place as the panel names it, and what lies there in one word: only the same thing is taken or changed. */
     at?: string;
@@ -346,7 +347,13 @@ export interface Regular {
     seconds: number;
     last: string;
 }
-export const useRegulars = (days: number) => useMore<{ people: Regular[]; found: number; from: string | null; whole: boolean }>('regulars', { days });
+/** Monday first, from midnight on: how many were there on average and at most in each hour. */
+export interface Week {
+    mean: number[][];
+    most: number[][];
+    days: number;
+}
+export const useRegulars = (days: number) => useMore<{ people: Regular[]; found: number; from: string | null; whole: boolean; week: Week | null }>('regulars', { days });
 
 export interface Doing {
     action: Action;

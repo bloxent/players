@@ -497,6 +497,18 @@ $visit = fn (string $name, string $from, string $to): array => ['name' => $name,
 $is('regulars', [['days' => 3, 'name' => 'Ada', 'visits' => 2, 'seconds' => 7200, 'last' => '2026-12-20T00:30:00'], ['days' => 1, 'name' => 'Ben', 'visits' => 1, 'seconds' => 60, 'last' => '2026-12-18T10:01:00']],
     History::counted([$visit('Ben', '2026-12-18T10:00:00', '2026-12-18T10:01:00'), $visit('Ada', '2026-12-18T10:00:00', '2026-12-18T11:00:00'), $visit('ada', '2026-12-19T23:30:00', '2026-12-20T00:30:00')]));
 
+$week = History::week([$visit('Ada', '2026-12-14T10:00:00', '2026-12-14T11:30:00'), $visit('Ben', '2026-12-14T10:30:00', '2026-12-14T11:00:00'), $visit('Ada', '2026-12-21T10:00:00', '2026-12-21T11:00:00')]);
+$is('a Monday at ten, two weeks', [1.3, 2], [$week['mean'][0][10], $week['most'][0][10]]);
+$is('the hour after it', [0.5, 1], [$week['mean'][0][11], $week['most'][0][11]]);
+$is('nobody on Sunday', [0.0, 0], [$week['mean'][6][23], $week['most'][6][23]]);
+$is('seven days of a day each', [7, 24, 8], [count($week['mean']), count($week['most'][3]), $week['days']]);
+$is('over midnight into Tuesday', [1, 1, 0], (function () use ($visit) {
+    $one = History::week([$visit('Ada', '2026-12-14T23:30:00', '2026-12-15T00:30:00')]);
+
+    return [$one['most'][0][23], $one['most'][1][0], $one['most'][1][1]];
+})());
+$is('no visit, no week', null, History::week([]));
+
 $packet = "\x1c".str_repeat("\0", 34).'MCPE;A server;800;1.21.80;3;10;123;World;Survival;1;19132;';
 $is('Bedrock says how many', ['count' => 3, 'max' => 10, 'people' => []], Ping::unconnected($packet));
 $is('Bedrock says something else', [null, null, null, null], array_map(Ping::unconnected(...), ['', "\x1c", str_replace("\x1c", "\x1d", $packet), "\x1c".str_repeat("\0", 34).'MCPE;A;1;1;x;10;']));

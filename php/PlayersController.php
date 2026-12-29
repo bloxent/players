@@ -71,15 +71,7 @@ final class PlayersController
         $known = People::of($server, $game);
         $online = Online::of($server, $game, $state);
         $people = self::together($known['people'], $online['people'], $game->bedrock());
-        $is = ['all' => fn (array $one): bool => true, 'online' => fn (array $one): bool => $one['online'], 'offline' => fn (array $one): bool => ! $one['online'], 'allowed' => fn (array $one): bool => $one['allowed'],
-            'ops' => fn (array $one): bool => $one['op'] !== null, 'banned' => fn (array $one): bool => $one['ban'] !== null];
-        $counts = array_map(fn (callable $test): int => count(array_filter($people, $test)), $is);
-        $search = mb_strtolower(trim((string) ($asked['search'] ?? '')));
-        $found = array_values(array_filter($people, fn (array $one): bool => $is[$asked['show'] ?? 'all']($one)
-            && ($search === '' || str_contains(mb_strtolower((string) $one['name']), $search) || str_contains((string) $one['id'], $search) || $one['xuid'] === $search)));
-        $byName = ($asked['sort'] ?? 'seen') === 'name';
-        usort($found, fn (array $a, array $b): int => ($byName ? 0 : ($b['online'] <=> $a['online'] ?: ($b['seen'] ?? 0) <=> ($a['seen'] ?? 0)))
-            ?: ($a['name'] === null) <=> ($b['name'] === null) ?: strcasecmp((string) $a['name'], (string) $b['name']) ?: strcmp((string) $a['id'], (string) $b['id']));
+        ['counts' => $counts, 'found' => $found] = self::chosen($people, $asked['show'] ?? 'all', (string) ($asked['search'] ?? ''), ($asked['sort'] ?? 'seen') === 'name');
         $pages = max(1, (int) ceil(count($found) / self::PAGE));
         $page = min($pages, (int) ($asked['page'] ?? 1));
 
@@ -88,7 +80,7 @@ final class PlayersController
             'online' => ['source' => $online['source'], 'count' => $online['count'], 'max' => $online['max'], 'whole' => $online['whole'], 'names' => array_values(array_filter(array_column($online['people'], 'name')))],
             'allowlist' => $game->allowlist(), 'level' => $game->level(), 'spawn' => $game->start($server)['spawn'] !== null,
             'counts' => $counts, 'cut' => $known['cut'], 'problems' => (object) (($game->problem === null ? [] : ['server.properties' => $game->problem]) + $known['problems']),
-            'people' => $this->named(array_slice($found, ($page - 1) * self::PAGE, self::PAGE), $server, $game),
+            'people' => $this->named(array_map(fn (int $n): array => $people[$n], array_slice($found, ($page - 1) * self::PAGE, self::PAGE)), $server, $game),
             'found' => count($found), 'page' => $page, 'pages' => $pages,
             'can' => Rights::of($user, $server, $state),
         ] + self::figures($user, $server));
@@ -252,6 +244,36 @@ final class PlayersController
         }
 
         return new JsonResponse((new History($server))->day($asked['day'] ?? null, $states->read($server)->state === 'running'));
+    }
+
+    /**
+     * How many of each kind there are, and those somebody asked for in their order. One walk through the list, and one word for each to sort by:
+     * a server may know twenty thousand people.
+     *
+     * @param  list<array<string, mixed>>  $people
+     * @return array{counts: array<string, int>, found: list<int>} found: where they stand in the list
+     */
+    public static function chosen(array $people, string $show, string $search, bool $byName): array
+    {
+        $search = mb_strtolower(trim($search));
+        $counts = ['all' => count($people), 'online' => 0, 'offline' => 0, 'allowed' => 0, 'ops' => 0, 'banned' => 0];
+        $order = [];
+        foreach ($people as $n => $one) {
+            $counts[$one['online'] ? 'online' : 'offline']++;
+            $one['allowed'] && $counts['allowed']++;
+            $one['op'] !== null && $counts['ops']++;
+            $one['ban'] !== null && $counts['banned']++;
+            $is = match ($show) {
+                'all' => true, 'online' => $one['online'], 'offline' => ! $one['online'], 'allowed' => $one['allowed'], 'ops' => $one['op'] !== null, default => $one['ban'] !== null,
+            };
+            $name = (string) $one['name'];
+            if ($is && ($search === '' || str_contains(mb_strtolower($name), $search) || str_contains((string) $one['id'], $search) || $one['xuid'] === $search)) {
+                $order[$n] = ($byName ? '' : ($one['online'] ? '0' : '1').sprintf('%011d', 99_999_999_999 - max(0, (int) $one['seen']))).($one['name'] === null ? '1' : '0').strtolower($name)."\0".$one['id'];
+            }
+        }
+        asort($order, SORT_STRING);
+
+        return ['counts' => $counts, 'found' => array_keys($order)];
     }
 
     /**

@@ -3,6 +3,9 @@ export type Texts = { [key: string]: string | Texts };
 /** The panel's route for words knows two letters: "zh-Hans" is asked for as "zh". */
 export const short = (locale: string): string => locale.toLowerCase().slice(0, 2);
 
+/** What stands between the parts of a short list. */
+export const listed = (parts: string[], locale: string): string => parts.join({ ar: '، ', zh: '，' }[short(locale)] ?? ', ');
+
 export const rightToLeft = (locale: string): boolean => ['ar', 'he', 'fa', 'ur'].includes(short(locale));
 
 /** One text ("stop.name" is in a group) with its values put in; empty as long as nothing is loaded. */

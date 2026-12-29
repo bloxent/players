@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Players;
 
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use Pterodactyl\Models\Server;
 
@@ -14,12 +15,33 @@ use Pterodactyl\Models\Server;
  */
 final class People
 {
-    private const int MOST = 10_000;
+    private const int MOST = 30_000;
 
     /** @return array{people: list<Person>, cut: bool, problems: array<string, string>} problems: file => large, broken or unread */
     public static function of(Server $server, Game $game): array
     {
-        $all = Cache::remember("players:$server->uuid:people", 20, fn (): array => (new self(new Files($server), $game))->gather("players:$server->uuid:name:"));
+        $key = "players:$server->uuid:people";
+        $all = Cache::get($key);
+        if ($all === null) {
+            // One look at the files at a time, however many people open the page.
+            $look = function () use ($server, $game, $key): array {
+                if (($all = Cache::get($key)) !== null) {
+                    return $all;
+                }
+                $start = microtime(true);
+                $all = (new self(new Files($server), $game))->gather("players:$server->uuid:name:");
+                // What takes long is kept longer: a list of twenty thousand is not read anew three times a minute. Whatever we change ourselves forgets it.
+                // One that is not whole is soon asked for again.
+                Cache::put($key, $all, $all['problems'] === [] ? (int) min(300, max(20, 30 * (microtime(true) - $start))) : 10);
+
+                return $all;
+            };
+            try {
+                $all = Cache::lock("$key:look", 60)->block(15, $look);
+            } catch (LockTimeoutException) {
+                $all = $look();
+            }
+        }
 
         return ['people' => Timed::shown($server, $all['people'])] + $all;
     }
@@ -96,7 +118,17 @@ final class People
         $files = [];
         $cut = false;
         foreach ($this->game->folders('data') as $folder) {
-            $found = $this->files->in($folder);
+            try {
+                $found = $this->files->in($folder, '.dat');
+            } catch (Refused $problem) {
+                if ($problem->getMessage() !== 'unread') {
+                    throw $problem;
+                }
+                // People leave and come while the node counts: a file that went in just that moment spoils its whole answer. The lists are still there.
+                $this->problems[basename($folder)] = 'unread';
+
+                continue;
+            }
             $cut = $cut || $found === null;
             foreach ($found ?? [] as $name => $file) {
                 $id = str_ends_with((string) $name, '.dat') ? substr((string) $name, 0, -4) : '';

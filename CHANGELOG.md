@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.0
+
+- Shulker boxes and bundles open like in the game: take things out, put things in, change how many, and move them between box, pack, ender chest and another box
+- Nothing is lost on the way: the box is changed on a copy, the copy is compared with what it should be, and only then it takes the place of the old one. If something changed meanwhile, nothing is done and the page says why
+- The hours of the week: when the server is full and when it is quiet, out of its own logs, under "Who came how often"
+- Servers with very many players: up to 30 000 known people instead of 10 000. With 20 000 known and 300 on, search, filters and pages answer in less than half a second, on a busy computer a little more
+- Many people looking at once read the files of the server only once
+- When the node cannot list the saved files, the page shows whitelist, operators and bans and says what is missing, instead of an error. Half a list is not taken for a whole one
+- When the game once answers too late, the page asks it again after 15 seconds instead of 5 minutes
+- Lists of words use the comma of their language, large numbers are grouped
+
 ## 1.4.1
 
 - Byteprint is called Bloxent now, and its command `byp` is `blx`. Only the name changes: your settings and your data stay as they are
