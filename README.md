@@ -2,7 +2,7 @@
 
 See and look after the people on a game server: who is on, who was there, and who may join. Minecraft Java and Bedrock in full, and 19 more games as far as each allows.
 
-Made by [Zrzur](https://zrzur.com), part of [Byteprint](https://github.com/byteprinthq): extensions and a new look for Pterodactyl v2.
+Made by [Zrzur](https://zrzur.com), part of [Bloxent](https://github.com/bloxent): extensions and a new look for Pterodactyl v2.
 
 ![The Players page of a Minecraft server: who is on and everybody who was there](art/page.webp)
 
@@ -20,7 +20,7 @@ A page **Players** in the menu of each server of a supported game. Other servers
 - **Moving things**: drag a thing to another place with the mouse, or press it and choose "Move". Two things swap places.
 - **Effects**: which ones somebody has, how strong and for how long. Give any effect of their version, take one away or all.
 - **Advancements**: what somebody reached and when. Give one, take one back, or all.
-- **The map around somebody**, with the extension [Worlds](https://github.com/byteprinthq/worlds), and **their skin** as a figure to turn.
+- **The map around somebody**, with the extension [Worlds](https://github.com/bloxent/worlds), and **their skin** as a figure to turn.
 - **Banned addresses**: a list of its own with its own right, also with an end.
 - **Begin anew**: wipe what one person has in the world. A copy is kept and can be brought back.
 - **Who came how often**: visits, days and time of each person in the last days.
@@ -291,19 +291,19 @@ Placeholders: `{name}` `{id}` `{slot}` `{reason}` `{text}` `{time}`. A part in `
 
 You need Pterodactyl v2.
 
-**In the panel.** Download the `.pteroext` file of the [newest release](https://github.com/byteprinthq/players/releases/latest). In the admin area open **Extensions**, press **Install**,
+**In the panel.** Download the `.pteroext` file of the [newest release](https://github.com/bloxent/players/releases/latest). In the admin area open **Extensions**, press **Install**,
 choose the file and tick **Enable after install**. For an update do the same with the newer file; the panel asks before it replaces the old one.
 
-**With one press.** Our free page [Byteprint](https://github.com/byteprinthq/byteprint#install) in the admin area lists all our extensions, installs and updates them, and goes back when
+**With one press.** Our page [Bloxent](https://github.com/bloxent/bloxent#install) in the admin area lists all our extensions, installs and updates them, and goes back when
 you do not like a version. You bring it into the panel once.
 
-**With one line.** [byp](https://github.com/byteprinthq/byteprint) is our free tool for the machine the panel runs on. It installs, updates and takes back:
+**With one line.** [blx](https://github.com/bloxent/bloxent) is our tool for the machine the panel runs on. It installs, updates and takes back:
 
-    byp install https://github.com/byteprinthq/players
+    blx install https://github.com/bloxent/players
 
 ## With Plans
 
-With the extension [Plans](https://github.com/byteprinthq/plans) the owner of the panel decides per game and egg where Players is open and what people may do there: send messages, kick, ban, use the whitelist, make operators, change the game mode, teleport, heal and feed, harm, change experience, make somebody impossible to hurt, give items, change single places of the inventory, empty inventories, save the worlds, give effects, change advancements, ban addresses, wipe data. This comes on top of the rights below. Bans and lists stay as they are, and timed bans still end. The console of the panel is not touched by this. `tests/plans.php` tries this with a stand-in.
+With the extension [Plans](https://github.com/bloxent/plans) the owner of the panel decides per game and egg where Players is open and what people may do there: send messages, kick, ban, use the whitelist, make operators, change the game mode, teleport, heal and feed, harm, change experience, make somebody impossible to hurt, give items, change single places of the inventory, empty inventories, save the worlds, give effects, change advancements, ban addresses, wipe data. This comes on top of the rights below. Bans and lists stay as they are, and timed bans still end. The console of the panel is not touched by this. `tests/plans.php` tries this with a stand-in.
 
 ## Settings
 
@@ -359,9 +359,9 @@ To see who is on, the panel also connects to the server's own address and port, 
 
 Nothing here needs another extension. What is not installed, or may not be seen, is simply not shown.
 
-- [Worlds](https://github.com/byteprinthq/worlds) 1.1 or newer: the map around somebody. It shows what Worlds read last and says when; Worlds reads a world when somebody asks it to. There is no map of the Nether, because from above there is only its roof.
-- [Insights](https://github.com/byteprinthq/insights) 1.1 or newer: the numbers of players over time on the Players page, and a link to the busiest days and hours of the week.
-- [Roost](https://github.com/byteprinthq/roost) 2.5 or newer shows the number of people on its own server cards, so Players leaves that place to it.
+- [Worlds](https://github.com/bloxent/worlds) 1.1 or newer: the map around somebody. It shows what Worlds read last and says when; Worlds reads a world when somebody asks it to. There is no map of the Nether, because from above there is only its roof.
+- [Insights](https://github.com/bloxent/insights) 1.1 or newer: the numbers of players over time on the Players page, and a link to the busiest days and hours of the week.
+- [Roost](https://github.com/bloxent/roost) 2.5 or newer shows the number of people on its own server cards, so Players leaves that place to it.
 
 ## Limits
 
@@ -382,18 +382,18 @@ Nothing here needs another extension. What is not installed, or may not be seen,
 - Things from before Minecraft 1.8 have numbers. Their names come from [minecraft-data](https://github.com/PrismarineJS/minecraft-data) by PrismarineJS (MIT); a number that is not in it is shown as one.
 - When the server answers nothing to a command, the page can only say that it was sent.
 - Plugins that replace commands such as `ban` or `kick` get them like any other line in the console. The page knows the answers of the game itself and of EssentialsX. When another plugin answers in its own words, the page says that nobody knows whether it worked.
-- The panel's own activity page shows its sentences only in English. For any other language it needs the extension [Languages](https://github.com/byteprinthq/languages); the pages of this extension do not.
+- The panel's own activity page shows its sentences only in English. For any other language it needs the extension [Languages](https://github.com/bloxent/languages); the pages of this extension do not.
 
 ## Remove it
 
-    byp remove players
+    blx remove players
 
 It leaves nothing on the servers, and the pictures of the game go with it. When you switched the extension off first, the panel does not tell it that it is being removed: then delete `storage/app/players-pictures` by hand. Its three tables (ends of bans, people seen, history and notes) stay in the panel's database and are used again after a
 new install. `DROP TABLE plrs_bans, plrs_seen, plrs_log;` and `DELETE FROM migrations WHERE migration LIKE '%_create_plrs_%';` remove them. What you changed (bans, whitelist, operators) belongs to the server and stays. A ban for a time that was made while the server ran then has no end any more: lift those first.
 
 ## Build it yourself
 
-    byp dev
+    blx dev
 
 `bash tests/run.sh <panel>` runs every test on a test panel of your computer that has the extension installed, and ends with 0 when all is right.
 
@@ -403,7 +403,7 @@ Not an official Minecraft product. Not approved by or associated with Mojang or 
 
 ## Made by Zrzur
 
-This is part of [Byteprint](https://github.com/byteprinthq), a volunteer project by [Zrzur](https://zrzur.com), the open-source group chat for friends and communities.
+This is part of [Bloxent](https://github.com/bloxent), a volunteer project by [Zrzur](https://zrzur.com), the open-source group chat for friends and communities.
 Questions and wishes: the issues here, or the [Zrzur server](https://zrzur.cc/zrzur).
 
 ## Licence
@@ -417,3 +417,5 @@ Questions and wishes: the issues here, or the [Zrzur server](https://zrzur.cc/zr
 - Parts that came from others keep their own licence. They are named in the file.
 
 The source is open to read; it is not "open source" in the sense of the Open Source Initiative, because of the third point.
+
+The line "Bloxent by Zrzur" has to stay visible. Where it is removed or hidden, the extensions of Bloxent stop until it is back. The panel, its servers and its files are not touched, and nothing is sent to us. Other changes to the code are allowed as the license says.

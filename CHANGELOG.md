@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.1
+
+- Byteprint is called Bloxent now, and its command `byp` is `blx`. Only the name changes: your settings and your data stay as they are
+- The line "Bloxent by Zrzur" stands on every page of this extension and has to stay: without it the extensions of Bloxent stop until it is back. The panel goes on, and nothing is deleted or sent
+- A fingerprint of its own shows that the extension is ours
+
 ## 1.4.0
 
 - Things look as in the game: the same pictures, blocks at the same angle, numbers, wear and the shimmer of enchantments, also for potions, banners, shields, heads, dyed and trimmed armour

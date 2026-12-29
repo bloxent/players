@@ -516,7 +516,7 @@ try {
         return array_slice($lines, -100);
     };
     $real = new Between($real, instead: ['logs' => $follow, 'commands' => function (array|string $sent) use ($daemon, $follow, &$lines): void {
-        $word = '/^data get storage (byp:\w+)$/';
+        $word = '/^data get storage (blx:\w+)$/';
         $daemon->commands(preg_grep($word, (array) $sent, PREG_GREP_INVERT));
         usleep(400_000);
         $follow();

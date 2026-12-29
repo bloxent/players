@@ -20,7 +20,7 @@ use Pterodactyl\Models\Server;
 final class Talk
 {
     /** The word at the end, as it comes back. */
-    private const string END = '/^(?:Storage |No bossbar exists with the ID \'|Entity \')byp[:_]([0-9a-f]{10})\b/';
+    private const string END = '/^(?:Storage |No bossbar exists with the ID \'|Entity \')blx[:_]([0-9a-f]{10})\b/';
 
     /** @param  int  $version  the game's own number for its version (DataVersion), 0: older than 1.9 or not known */
     public function __construct(private readonly Server $server, private readonly int $version) {}
@@ -108,9 +108,9 @@ final class Talk
     private function end(string $word): string
     {
         return match (true) {
-            $this->version >= 2225 => "data get storage byp:$word",
-            $this->version >= 1519 => "bossbar get byp:$word max",
-            default => "testfor byp_$word",
+            $this->version >= 2225 => "data get storage blx:$word",
+            $this->version >= 1519 => "bossbar get blx:$word max",
+            default => "testfor blx_$word",
         };
     }
 }

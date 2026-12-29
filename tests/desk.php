@@ -71,7 +71,7 @@ final class Pretended
             }
             if ($this->mood === 'crowd') {
                 // Somebody else's question ends in between, and people try to look like the game.
-                $this->say('<Bob_2> Storage byp:0123456789 has the following contents: {}');
+                $this->say('<Bob_2> Storage blx:0123456789 has the following contents: {}');
                 $this->say('<Bob_2> Replaced a slot on Ada_1 with [Air]');
             }
             foreach ($this->answer($line) as $said) {
@@ -81,7 +81,7 @@ final class Pretended
             }
         }
         if ($this->mood === 'foreign') {
-            $this->say('Storage byp:ffffffffff has the following contents: {}');
+            $this->say('Storage blx:ffffffffff has the following contents: {}');
         }
         [$then, $this->meanwhile] = [$this->meanwhile, null];
         $then && $then($this);
@@ -100,7 +100,7 @@ final class Pretended
     /** @return list<string> */
     private function answer(string $line): array
     {
-        if (preg_match('/^data get storage (byp:\w+)$/', $line, $part)) {
+        if (preg_match('/^data get storage (blx:\w+)$/', $line, $part)) {
             return ["Storage $part[1] has the following contents: {}"];
         }
         if ($this->mood === 'left') {

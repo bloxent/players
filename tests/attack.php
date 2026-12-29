@@ -69,8 +69,8 @@ final class Listening
             if (preg_match('/^(?:minecraft:)?data get entity \S+ (\S+)$/', $line, $path) === 1) {
                 $this->first->log[] = "[12:00:01] [Server thread/INFO]: Found no elements matching $path[1]";
             }
-            if (preg_match('/byp[:_]([0-9a-f]{10})/', $line, $word) === 1) {
-                $this->first->log[] = "[12:00:01] [Server thread/INFO]: Storage byp:$word[1] has the following contents: {}";
+            if (preg_match('/blx[:_]([0-9a-f]{10})/', $line, $word) === 1) {
+                $this->first->log[] = "[12:00:01] [Server thread/INFO]: Storage blx:$word[1] has the following contents: {}";
             }
         }
     }
@@ -230,7 +230,7 @@ try {
         foreach (['message', 'kick', 'ban'] as $action) {
             $console->got = [];
             $ask($owner, $uuid, 'POST', '/do', ['action' => $action, 'text' => $text] + $good);
-            $mine = array_values(array_filter($console->got, fn (string $line): bool => ! str_contains($line, 'byp:')));
+            $mine = array_values(array_filter($console->got, fn (string $line): bool => ! str_contains($line, 'blx:')));
             $is("$action ".json_encode($text), true, count($mine) <= 1 && array_filter($console->got, fn (string $line): bool => preg_match('/[\r\n\x00-\x1f\x{2028}]/u', $line) === 1) === []
                 && ($mine === [] || str_starts_with($mine[0], $action === 'message' ? 'tellraw Ada_1 {"text":"' : "$action Ada_1")) && ($action === 'message' || ! str_contains($mine[0] ?? '', '@')));
         }

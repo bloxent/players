@@ -135,7 +135,7 @@ $is('the prompt of Paper stays in front', 'Ada_1 has the following entity data: 
 $is('one more of it', 'Ada_1 has the following entity data: 0', Visits::message(">....[17:36:40 INFO]: Ada_1 has the following entity data: \e[33m0\e[0m\r"));
 $is('a prompt alone is nothing said', false, Visits::stamped(Visits::bare(">....\e[?1h\e=\e[?2004h>....say >....[hello]")));
 $is('the prompt of Paper twice', 'Applied 6.0 damage to Ada_1', Visits::message(">....\e[?1h\e=\e[?2004h>....\r\e[K[15:38:43 INFO]: Applied 6.0 damage to Ada_1\r"));
-$is('the end on Paper', ['Saved the game'], Players\Talk::between([">....\r\e[K[15:52:23 INFO]: Saved the game\r", ">....\r\e[K[15:52:23 INFO]: Storage byp:9049c77daf has the following contents: {}\r"], ['save-all'], '9049c77daf'));
+$is('the end on Paper', ['Saved the game'], Players\Talk::between([">....\r\e[K[15:52:23 INFO]: Saved the game\r", ">....\r\e[K[15:52:23 INFO]: Storage blx:9049c77daf has the following contents: {}\r"], ['save-all'], '9049c77daf'));
 // EssentialsX has commands of these names that do less or say something else.
 $beside = new Commands(false, true, 4325, true);
 foreach (['mode' => ['mode' => 'survival'], 'to' => ['other' => 'Ben'], 'give' => ['item' => 'bread', 'count' => 2], 'clear' => [], 'spawn' => ['spawn' => ['world' => 'minecraft:overworld', 'pos' => [1, 2, 3]]]] as $what => $with) {
@@ -307,13 +307,13 @@ $is('another number has another mark', false, Items::mark(['id' => 'a:b', 'count
 $is('another name has another mark', false, Items::mark($read) === Items::mark(['components' => ['minecraft:damage' => 7]] + $read));
 
 $log = fn (string ...$lines): array => array_map(fn (string $line): string => "[12:19:15] [Server thread/INFO]: $line", $lines);
-$end = fn (string $word): string => "Storage byp:$word has the following contents: {}";
-$is('talk', ['Killed Ada'], Talk::between(['kill Ada', "data get storage byp:aaaaaaaaaa", ...$log('Killed Ada', $end('aaaaaaaaaa'), 'Ben joined the game')], ['kill Ada', 'data get storage byp:aaaaaaaaaa'], 'aaaaaaaaaa'));
+$end = fn (string $word): string => "Storage blx:$word has the following contents: {}";
+$is('talk', ['Killed Ada'], Talk::between(['kill Ada', "data get storage blx:aaaaaaaaaa", ...$log('Killed Ada', $end('aaaaaaaaaa'), 'Ben joined the game')], ['kill Ada', 'data get storage blx:aaaaaaaaaa'], 'aaaaaaaaaa'));
 $is('talk, not there yet', null, Talk::between(['kill Ada', ...$log('Killed Ada')], ['kill Ada'], 'aaaaaaaaaa'));
 $is('talk, a late answer belongs to the question before', ['No entity was found'], Talk::between($log('Killed Ada', $end('bbbbbbbbbb'), 'No entity was found', $end('aaaaaaaaaa')), ['kill Ada'], 'aaaaaaaaaa'));
 $is('talk, nobody ends it by writing in the chat', null, Talk::between($log('<Eve> '.$end('aaaaaaaaaa')), [], 'aaaaaaaaaa'));
 $is('talk, a page of a book with a new line', ["Ada has the following entity data: \"a\nb\""], Talk::between(['[12:19:15 INFO]: Ada has the following entity data: "a', 'b"', '[12:19:15 INFO]: '.$end('aaaaaaaaaa')], [], 'aaaaaaaaaa'));
-$is('talk before 1.13', ['Found Ada'], Talk::between($log('Found Ada', "Entity 'byp_aaaaaaaaaa' cannot be found"), [], 'aaaaaaaaaa'));
+$is('talk before 1.13', ['Found Ada'], Talk::between($log('Found Ada', "Entity 'blx_aaaaaaaaaa' cannot be found"), [], 'aaaaaaaaaa'));
 
 $judge = fn (string $action, string ...$lines): array => array_values(array_intersect_key(Answers::judge($action, 'Ada_1', $lines), ['ok' => 1, 'why' => 1]));
 foreach ([['place', 'Teleported Ada_1 to 10.500000, 100.000000, -20.500000'], ['place', 'Teleported [Red] Ada_1 to 1, 2, 3'], ['damage', 'Dealt 5.0 damage to Ada_1'], ['kill', 'Killed Ada_1'], ['xp', 'Gave 5 experience levels to Ada_1'], ['xp', 'Gave -10 experience points to Ada_1'],

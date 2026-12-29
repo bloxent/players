@@ -4,6 +4,7 @@ import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { askHere, hereKey, type Here } from './here';
 import { Strip, Tile } from './On';
 import { useOpen, useSaid } from './plans';
+import { named } from './named';
 
 /** The menu shows Players only for servers that look like Minecraft. */
 function useIsHere({ server, user }: ScreenContext): boolean {
@@ -45,7 +46,7 @@ function Above() {
 
 export default definePterodactylExtension({
     setup({ screens, slots }) {
-        screens.register('main', () => import('./Page'), { visible: useIsHere });
+        screens.register('main', named(() => import('./Page')), { visible: useIsHere });
         if (!shown()) return;
         slots.register('server.console.before', Above);
         slots.register('dashboard.serverRow.name.after', ({ data }) => (data ? <Tile uuid={data.attributes.uuid} /> : null));
