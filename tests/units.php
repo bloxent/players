@@ -509,6 +509,21 @@ $is('over midnight into Tuesday', [1, 1, 0], (function () use ($visit) {
 })());
 $is('no visit, no week', null, History::week([]));
 
+// The names of logs and the clocks in them can be written by anybody who may write files.
+$far = History::within([$visit('Ada', '2026-12-10T10:00:00', '2026-12-14T11:30:00'), $visit('Ben', '9999-12-31T10:00:00', '9999-12-31T11:00:00'), $visit('Cleo', '12026-12-14T10:00:00', '12026-12-14T11:00:00'), $visit('Dario', '2026-11-01T10:00:00', '2026-11-01T11:00:00')], '2026-12-12', '2026-12-23');
+$is('only the days that were asked for', [['Ada', '2026-12-12T00:00:00']], array_map(fn (array $one): array => [$one['name'], $one['from']], $far));
+$jumps = new Visits;
+$jumps->feed('[00:00:01] [Server thread/INFO]: Alma joined the game');
+for ($at = 0; $at < 20_000; $at++) {
+    $jumps->feed($at % 2 === 0 ? '[23:00:00] [Server thread/INFO]: Saved' : '[00:00:00] [Server thread/INFO]: Saved');
+}
+$is('a clock that jumps back all the time', true, $jumps->finish('2026-12-20', 0)['last'] < '2037');
+$crowd = new Visits;
+for ($at = 0; $at < 25_000; $at++) {
+    $crowd->feed("[10:00:00] [Server thread/INFO]: P$at joined the game");
+}
+$is('no end of people who never leave', 20_000, count($crowd->present()));
+
 $packet = "\x1c".str_repeat("\0", 34).'MCPE;A server;800;1.21.80;3;10;123;World;Survival;1;19132;';
 $is('Bedrock says how many', ['count' => 3, 'max' => 10, 'people' => []], Ping::unconnected($packet));
 $is('Bedrock says something else', [null, null, null, null], array_map(Ping::unconnected(...), ['', "\x1c", str_replace("\x1c", "\x1d", $packet), "\x1c".str_repeat("\0", 34).'MCPE;A;1;1;x;10;']));

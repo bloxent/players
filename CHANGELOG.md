@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.1
+
+- The hours of the week only count the days that were asked for. A log with a made-up date, for example the year 9999, could keep the panel busy for seconds at each look
+- Made-up logs with very many people who never leave no longer fill the memory
+
 ## 1.5.0
 
 - Shulker boxes and bundles open like in the game: take things out, put things in, change how many, and move them between box, pack, ender chest and another box

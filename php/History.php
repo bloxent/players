@@ -17,6 +17,9 @@ final class History
 
     private const int BYTES = 48_000_000;
 
+    /** So many visits of all logs together; what is older is left out, and the page says that not everything is there. */
+    private const int VISITS = 100_000;
+
     private readonly Files $files;
 
     public function __construct(private readonly Server $server)
@@ -78,8 +81,27 @@ final class History
         $since = gmdate('Y-m-d', time() - $days * 86_400);
         $logs = array_filter($this->logs(), fn (string $name): bool => $name === 'latest.log' || (self::dayOf($name) ?? '') >= $since, ARRAY_FILTER_USE_KEY);
         [$visits, $whole] = $this->several($logs, $running, 15, self::MANY);
+        $visits = self::within($visits, $since, gmdate('Y-m-d', time() + 2 * 86_400));
 
         return ['people' => self::counted($visits), 'from' => $visits === [] ? null : substr(min(array_column($visits, 'from')), 0, 10), 'whole' => $whole, 'week' => self::week($visits)];
+    }
+
+    /**
+     * Only what lies in the days that were asked for. The days come from the names of files that people can write themselves.
+     *
+     * @param  list<array<string, mixed>>  $visits
+     * @return list<array<string, mixed>>
+     */
+    public static function within(array $visits, string $since, string $end): array
+    {
+        $found = [];
+        foreach ($visits as $visit) {
+            if (strlen((string) $visit['from']) === 19 && strlen((string) $visit['to']) === 19 && $visit['to'] >= $since && $visit['to'] < $end) {
+                $found[] = ['from' => max($visit['from'], "{$since}T00:00:00")] + $visit;
+            }
+        }
+
+        return $found;
     }
 
     /**
@@ -187,8 +209,9 @@ final class History
             }
         }
         // Only who is still there at the end of the last log can be there now.
+        $there = array_flip($open);
         foreach ($all as $at => $visit) {
-            if ($visit['end'] === 'open' && ! in_array($at, $open, true)) {
+            if ($visit['end'] === 'open' && ! isset($there[$at])) {
                 $all[$at]['end'] = 'cut';
             }
         }
@@ -238,8 +261,9 @@ final class History
         $until = microtime(true) + $seconds;
         $whole = count($logs) <= $most;
         $read = [];
+        $count = 0;
         foreach (array_slice($logs, 0, $most, true) as $name => $file) {
-            if (microtime(true) > $until) {
+            if (microtime(true) > $until || $count > self::VISITS) {
                 $whole = false;
                 break;
             }
@@ -248,6 +272,7 @@ final class History
             $whole = $whole && $complete;
             if ($found !== null) {
                 array_unshift($read, $found);
+                $count += count($found['visits']);
             }
         }
         $all = self::joined($read);

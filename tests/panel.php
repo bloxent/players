@@ -630,6 +630,21 @@ try {
     $is('today found', true, count($json('visits')) >= 3 && $json('most') === 3);
     $is('wrong day', 422, $ask($viewer, 'GET', '/history', ['day' => '20-12-2026']));
 
+    // Anybody who may write files may name a log for a day far away. The normal one beside it counts, that one does not, and nobody waits for it.
+    $yesterday = gmdate('Y-m-d', time() - 86_400);
+    foreach (["$yesterday-7" => 'Nora', '9999-12-31-1' => 'Zeno'] as $log => $name) {
+        $files->putContent("/logs/$log.log", "[10:00:00] [Server thread/INFO]: Starting minecraft server version 26.4.1\n[11:00:00] [Server thread/INFO]: $name joined the game\n[12:00:00] [Server thread/INFO]: $name left the game\n");
+    }
+    $fresh();
+    $begin = microtime(true);
+    $is('how often, beside a log of the year 9999', 200, $ask($viewer, 'GET', '/regulars', ['days' => 30]));
+    $took = microtime(true) - $begin;
+    $is('it comes at once', true, $took < 5);
+    $names = array_column($json('people'), 'name');
+    $is('only the normal one counts', [true, false], [in_array('Nora', $names, true), in_array('Zeno', $names, true)]);
+    $is('and the hours of the week go no further', true, $json('week.days') <= 31);
+    $files->deleteFiles('/logs', ["$yesterday-7.log", '9999-12-31-1.log']);
+
     // The pretended server answers pings, but not where the panel can reach it. A listener of our own stands in for one that can.
     $child = pcntl_fork();
     if ($child === 0) {

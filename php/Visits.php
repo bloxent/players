@@ -19,6 +19,9 @@ final class Visits
 
     private const int MOST = 20_000;
 
+    /** No log goes on for longer than ten years. */
+    private const int DAYS = 3_660;
+
     /** @var array<string, int> who is there, since when */
     private array $open = [];
 
@@ -44,7 +47,7 @@ final class Visits
         }
         $clock = (int) $part[1] * 3600 + (int) $part[2] * 60 + (int) $part[3];
         // Lines of several threads can be a little out of order; only a real jump back is a new day.
-        if ($this->clock - $clock > 3600) {
+        if ($this->clock - $clock > 3600 && $this->day < self::DAYS) {
             $this->day++;
         }
         $this->begin = $this->clock < 0 ? $clock : $this->begin;
@@ -52,7 +55,9 @@ final class Visits
         $now = $this->now();
         $text = self::own($part[4]);
         if (preg_match('/^(\.?\w{1,16}) (?:\(formerly known as [^)]*\) )?joined the game$/D', $text, $who) || preg_match('/^(\.?\w{1,16})\[[^\]]*\] logged in with entity id /', $text, $who)) {
-            $this->open[$who[1]] ??= $now;
+            if (count($this->open) < self::MOST) {
+                $this->open[$who[1]] ??= $now;
+            }
         } elseif (preg_match('/^(\.?\w{1,16}) (?:left the game$|lost connection: )/', $text, $who) || preg_match('/^(?:Kicked|Banned) (\.?\w{1,16}): /', $text, $who)) {
             $this->leave($who[1], $now, 'left');
         } elseif (str_starts_with($text, 'Starting minecraft server')) {
